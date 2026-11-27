@@ -2915,134 +2915,794 @@
       },
       
       exportAggregatePDF: () => {
-         const data = App.state.reportData || [];
-         if (data.length === 0) {
-            App.showToast("Chưa có dữ liệu để xuất PDF!", "error");
-            return;
-         }
-         
-         const tuNgay = App.formatDateVN(document.getElementById('rep-tu-ngay').value);
-         const denNgay = App.formatDateVN(document.getElementById('rep-den-ngay').value);
-         
-         const element = document.getElementById('view-report');
-         
-         // Ẩn tạm thời các phần tử không cần thiết (các nút, form chọn ngày)
-         const formArea = element.querySelector('.grid');
-         const searchBtn = element.querySelector('button[onclick="App.fetchReport(this)"]')?.parentElement;
-         const exportBtns = element.querySelector('button[onclick="App.copyAggregateReport()"]')?.parentElement;
-         
-         if(formArea) formArea.style.display = 'none';
-         if(searchBtn) searchBtn.style.display = 'none';
-         if(exportBtns) exportBtns.style.display = 'none';
-         
-         const type = document.querySelector('input[name="report_type"]:checked').value;
-         const selectedHop = (type === 'cuochop') ? (document.getElementById('rep-filter-cuoc-hop')?.value || 'all') : 'all';
-         const selectedTo = (type === 'cuochop') ? (document.getElementById('rep-filter-to-hop')?.value || 'all') : 'all';
-         const hopFilterBar = document.getElementById('rep-cuochop-filter-bar');
-         if (hopFilterBar) hopFilterBar.style.display = 'none';
+         const rawReportData = App.state.reportData;
+         const type = document.querySelector('input[name="report_type"]:checked')?.value || 'cuochop';
 
-         let reportTitle = 'BÁO CÁO TỔNG HỢP';
-         if (type === 'cuochop') {
-            reportTitle = selectedHop !== 'all' ? `BÁO CÁO CUỘC HỌP: ${selectedHop}` : 'BÁO CÁO TỔNG HỢP CUỘC HỌP';
-         }
-         else if (type === 'giangday') reportTitle = 'BÁO CÁO TỔNG HỢP GIẢNG DẠY';
-         else if (type === 'tiendo') reportTitle = 'BÁO CÁO TIẾN ĐỘ CÔNG VIỆC';
-         else if (type === 'toandien') reportTitle = 'BÁO CÁO TỔNG HỢP THI ĐUA & NỀN NẾP TOÀN DIỆN';
-         
-         // Thêm Header
-         const pdfHeader = document.createElement('div');
-         pdfHeader.id = 'pdf-report-header';
-         pdfHeader.className = 'text-center mb-8 pb-4 border-b-2 border-indigo-500';
-         pdfHeader.innerHTML = `
-            <h1 class="text-2xl font-black uppercase tracking-wider text-indigo-800">Hệ thống Điểm danh Thông minh</h1>
-            <h2 class="text-lg font-bold text-gray-600 mt-1 uppercase">Trường THCS Vĩnh Tân</h2>
-            <div class="mt-3 inline-block bg-indigo-100 text-indigo-800 font-bold px-4 py-1 rounded-full text-sm">
-               ${App.escapeHtml(reportTitle)}
-            </div>
-            <p class="text-sm font-bold text-gray-700 mt-3">${selectedHop !== 'all' ? `Cuộc họp: ${App.escapeHtml(selectedHop)}` : `Giai đoạn: ${tuNgay} - ${denNgay}`}${selectedTo !== 'all' ? ` | Tổ: ${App.escapeHtml(selectedTo)}` : ''}</p>
-            <p class="text-xs text-gray-500 mt-1 italic">Ngày trích xuất: ${new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</p>
-         `;
-         element.insertBefore(pdfHeader, element.firstChild);
-         
-         // Thêm Footer
-         const pdfFooter = document.createElement('div');
-         pdfFooter.id = 'pdf-report-footer';
-         pdfFooter.className = 'mt-12 pt-6 border-t border-gray-300 text-center pb-10'; 
-         pdfFooter.innerHTML = `
-            <p class="text-xs font-bold text-gray-500 mb-1">TÀI LIỆU ĐƯỢC TRÍCH XUẤT TỰ ĐỘNG TỪ HỆ THỐNG</p>
-            <p class="text-base font-black text-indigo-600">https://diemdanh-thcsvinhtan.vercel.app</p>
-         `;
-         element.appendChild(pdfFooter);
-         
-         // Xử lý CSS
-         const originalClasses = element.className;
-         element.className = 'bg-white p-5 w-full max-w-[800px] mx-auto text-black'; 
-         
-         const safeTuNgay = tuNgay.replace(/\//g, '-');
-         const safeDenNgay = denNgay.replace(/\//g, '-');
-         
-         let fileNamePostfix = `${safeTuNgay}_${safeDenNgay}`;
-         const quickSelect = document.getElementById('quick-date-select');
-         if (quickSelect && quickSelect.value !== 'custom') {
-            const today = new Date();
-            const year = today.getFullYear();
-            const month = today.getMonth() + 1;
-            const currentQ = Math.floor(today.getMonth() / 3) + 1;
-            
-            if (quickSelect.value === 'this_month') {
-               fileNamePostfix = `Thang${month}_${year}`;
-            } else if (quickSelect.value === 'last_month') {
-               let m = month - 1;
-               let y = year;
-               if (m === 0) { m = 12; y = year - 1; }
-               fileNamePostfix = `Thang${m}_${y}`;
-            } else if (quickSelect.value === 'this_quarter') {
-               fileNamePostfix = `Quy${currentQ}_${year}`;
-            } else if (quickSelect.value === 'last_quarter') {
-               let q = currentQ - 1;
-               let y = year;
-               if (q === 0) { q = 4; y = year - 1; }
-               fileNamePostfix = `Quy${q}_${y}`;
-            } else if (quickSelect.value === 'this_year') {
-               fileNamePostfix = `Nam_${year}`;
+         if (type === 'toandien') {
+            if (!rawReportData || rawReportData.type !== 'toandien') {
+               App.showToast("Chưa có dữ liệu! Vui lòng nhấn 'Xem Báo Cáo' trước khi xuất PDF.", "error");
+               return;
+            }
+         } else {
+            const isEmpty = !rawReportData || (Array.isArray(rawReportData) ? rawReportData.length === 0 : (rawReportData.chiTiet || []).length === 0);
+            if (isEmpty) {
+               App.showToast("Chưa có dữ liệu để xuất PDF! Vui lòng nhấn 'Xem Báo Cáo' trước.", "error");
+               return;
             }
          }
-         
+
+         const tuNgay = App.formatDateVN(document.getElementById('rep-tu-ngay').value);
+         const denNgay = App.formatDateVN(document.getElementById('rep-den-ngay').value);
+         const now = new Date();
+         const dStr = String(now.getDate()).padStart(2, '0');
+         const mStr = String(now.getMonth() + 1).padStart(2, '0');
+         const yStr = now.getFullYear();
+         const timeExportStr = now.toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+
+         const isLandscape = (type === 'toandien');
+         let reportTitle = 'BÁO CÁO TỔNG HỢP';
+         let subPeriodHtml = `Từ ngày <b>${App.escapeHtml(tuNgay)}</b> đến ngày <b>${App.escapeHtml(denNgay)}</b>`;
+         let bodyContentHtml = '';
+
+         const badgeStyle = (tt) => {
+            const s = (tt || '').toString().trim();
+            if (s === 'Vắng KP' || s === 'Nghỉ KP' || s === 'Bỏ tiết' || s === 'Chưa làm') {
+               return 'background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;';
+            }
+            if (s === 'Đi trễ' || s === 'Trễ hạn' || s === 'Chưa nộp') {
+               return 'background:#fef3c7;color:#92400e;border:1px solid #fcd34d;';
+            }
+            if (s === 'Vắng phép' || s === 'Nghỉ phép') {
+               return 'background:#dbeafe;color:#1e40af;border:1px solid #93c5fd;';
+            }
+            if (s === 'Công tác') {
+               return 'background:#ccfbf1;color:#115e59;border:1px solid #5eead4;';
+            }
+            return 'background:#dcfce7;color:#166534;border:1px solid #86efac;';
+         };
+
+         if (type === 'cuochop') {
+            const selectedHop = document.getElementById('rep-filter-cuoc-hop')?.value || 'all';
+            const selectedTo = document.getElementById('rep-filter-to-hop')?.value || 'all';
+            const data = App.getFilteredMeetingReportData();
+
+            reportTitle = selectedHop !== 'all'
+               ? 'BÁO CÁO ĐIỂM DANH CUỘC HỌP'
+               : 'BÁO CÁO TỔNG HỢP ĐIỂM DANH CUỘC HỌP';
+
+            if (selectedHop !== 'all') {
+               subPeriodHtml = `Cuộc họp: <b>${App.escapeHtml(App.formatMeetingDisplayName(selectedHop))}</b>`;
+            }
+            if (selectedTo !== 'all') {
+               subPeriodHtml += ` &nbsp;|&nbsp; Tổ chuyên môn: <b>${App.escapeHtml(selectedTo)}</b>`;
+            }
+
+            let sumCM = 0, sumDT = 0, sumVP = 0, sumVKP = 0;
+            data.forEach(item => {
+               sumCM += (item.coMat || 0);
+               sumDT += (item.diTre || 0);
+               sumVP += (item.vangPhep || 0);
+               sumVKP += (item.vangKP || 0);
+            });
+
+            const viPhamList = data.filter(item => item.diTre > 0 || item.vangPhep > 0 || item.vangKP > 0);
+            let vpRowsHtml = '';
+            if (viPhamList.length === 0) {
+               vpRowsHtml = `<tr><td colspan="4" class="text-center italic" style="padding:10px;color:#15803d;font-weight:bold;">Tất cả giáo viên đều tham dự đầy đủ, đúng giờ.</td></tr>`;
+            } else {
+               viPhamList.forEach((item, idx) => {
+                  const displayDetails = selectedHop !== 'all'
+                     ? item.chiTiet.map(ct => ct.startsWith(selectedHop + ': ') ? ct.substring((selectedHop + ': ').length) : ct)
+                     : item.chiTiet;
+                  vpRowsHtml += `
+                     <tr>
+                        <td class="text-center">${idx + 1}</td>
+                        <td class="font-bold">${App.escapeHtml(item.hoTen)}</td>
+                        <td class="text-center">${App.escapeHtml(item.toChuyenMon)}</td>
+                        <td>${displayDetails.map(ct => `<div>• ${App.escapeHtml(ct)}</div>`).join('')}</td>
+                     </tr>
+                  `;
+               });
+            }
+
+            let sumRowsHtml = '';
+            data.forEach((item, idx) => {
+               const hasVP = (item.diTre > 0 || item.vangPhep > 0 || item.vangKP > 0);
+               sumRowsHtml += `
+                  <tr style="${hasVP ? 'background:#fffbeb;' : ''}">
+                     <td class="text-center">${idx + 1}</td>
+                     <td class="font-bold">${App.escapeHtml(item.hoTen)}</td>
+                     <td class="text-center">${App.escapeHtml(item.toChuyenMon)}</td>
+                     <td class="text-center font-bold">${item.tongHop}</td>
+                     <td class="text-center" style="color:#15803d;font-weight:bold;">${item.coMat}</td>
+                     <td class="text-center" style="${item.diTre > 0 ? 'color:#b45309;font-weight:bold;' : 'color:#94a3b8;'}">${item.diTre || '-'}</td>
+                     <td class="text-center" style="${item.vangPhep > 0 ? 'color:#1d4ed8;font-weight:bold;' : 'color:#94a3b8;'}">${item.vangPhep || '-'}</td>
+                     <td class="text-center" style="${item.vangKP > 0 ? 'color:#b91c1c;font-weight:bold;' : 'color:#94a3b8;'}">${item.vangKP || '-'}</td>
+                  </tr>
+               `;
+            });
+
+            bodyContentHtml = `
+               <div class="stat-grid">
+                  <div class="stat-box"><div class="stat-label">Tổng số GV</div><div class="stat-val">${data.length}</div></div>
+                  <div class="stat-box"><div class="stat-label" style="color:#15803d;">Lượt Có mặt</div><div class="stat-val" style="color:#15803d;">${sumCM}</div></div>
+                  <div class="stat-box"><div class="stat-label" style="color:#b45309;">Lượt Đi trễ</div><div class="stat-val" style="color:#b45309;">${sumDT}</div></div>
+                  <div class="stat-box"><div class="stat-label" style="color:#1d4ed8;">Lượt Vắng phép</div><div class="stat-val" style="color:#1d4ed8;">${sumVP}</div></div>
+                  <div class="stat-box"><div class="stat-label" style="color:#b91c1c;">Lượt Vắng KP</div><div class="stat-val" style="color:#b91c1c;">${sumVKP}</div></div>
+               </div>
+
+               <div class="section-title">I. DANH SÁCH GIÁO VIÊN VẮNG / ĐI TRỄ (${viPhamList.length} giáo viên)</div>
+               <table class="report-table">
+                  <thead>
+                     <tr>
+                        <th style="width:42px;">STT</th>
+                        <th style="width:185px;">Họ và tên Giáo viên</th>
+                        <th style="width:120px;">Tổ chuyên môn</th>
+                        <th>Chi tiết cuộc họp, trạng thái & lý do</th>
+                     </tr>
+                  </thead>
+                  <tbody>${vpRowsHtml}</tbody>
+               </table>
+
+               <div class="section-title" style="margin-top:18px;">II. BẢNG TỔNG HỢP SỐ LƯỢNG ĐIỂM DANH (${data.length} giáo viên)</div>
+               <table class="report-table">
+                  <thead>
+                     <tr>
+                        <th style="width:42px;">STT</th>
+                        <th>Họ và tên Giáo viên</th>
+                        <th style="width:120px;">Tổ chuyên môn</th>
+                        <th style="width:60px;">Tổng</th>
+                        <th style="width:65px;">Có mặt</th>
+                        <th style="width:65px;">Đi trễ</th>
+                        <th style="width:70px;">V.Phép</th>
+                        <th style="width:65px;">V.KP</th>
+                     </tr>
+                  </thead>
+                  <tbody>${sumRowsHtml}</tbody>
+               </table>
+            `;
+         } else if (type === 'giangday') {
+            reportTitle = 'BÁO CÁO THỐNG KÊ NỀN NẾP GIẢNG DẠY';
+            const rawData = App.state.reportData || {};
+            const chiTiet = Array.isArray(rawData) ? rawData : (rawData.chiTiet || []);
+            const tomTat = Array.isArray(rawData) ? [] : (rawData.tomTat || []);
+
+            let sumRowsHtml = '';
+            if (tomTat.length === 0) {
+               sumRowsHtml = `<tr><td colspan="9" class="text-center italic" style="padding:10px;color:#15803d;font-weight:bold;">Không có ghi nhận vắng / trễ giảng dạy nào trong giai đoạn này.</td></tr>`;
+            } else {
+               tomTat.forEach((item, idx) => {
+                  sumRowsHtml += `
+                     <tr>
+                        <td class="text-center">${idx + 1}</td>
+                        <td class="font-bold">${App.escapeHtml(item.hoTen)}</td>
+                        <td class="text-center">${App.escapeHtml(item.toChuyenMon)}</td>
+                        <td class="text-center font-bold">${item.tongViPham}</td>
+                        <td class="text-center" style="${item.diTre > 0 ? 'color:#b45309;font-weight:bold;' : 'color:#94a3b8;'}">${item.diTre || '-'}</td>
+                        <td class="text-center" style="${item.nghiPhep > 0 ? 'color:#1d4ed8;font-weight:bold;' : 'color:#94a3b8;'}">${item.nghiPhep || '-'}</td>
+                        <td class="text-center" style="${item.nghiKP > 0 ? 'color:#b91c1c;font-weight:bold;' : 'color:#94a3b8;'}">${item.nghiKP || '-'}</td>
+                        <td class="text-center" style="${item.boTiet > 0 ? 'color:#c2410c;font-weight:bold;' : 'color:#94a3b8;'}">${item.boTiet || '-'}</td>
+                        <td class="text-center" style="${item.congTac > 0 ? 'color:#0f766e;font-weight:bold;' : 'color:#94a3b8;'}">${item.congTac || '-'}</td>
+                     </tr>
+                  `;
+               });
+            }
+
+            let detailRowsHtml = '';
+            if (chiTiet.length === 0) {
+               detailRowsHtml = `<tr><td colspan="7" class="text-center italic" style="padding:10px;">Không có dữ liệu chi tiết.</td></tr>`;
+            } else {
+               chiTiet.forEach((item, idx) => {
+                  const fDate = App.formatDateVN(item.ngayDay);
+                  const cleanNote = /^(ghi nhận|admin điểm danh hộ(\s*\(.*\))?)$/i.test((item.ghiChu || '').trim()) ? '' : (item.ghiChu || '');
+                  detailRowsHtml += `
+                     <tr>
+                        <td class="text-center">${idx + 1}</td>
+                        <td class="text-center">${App.escapeHtml(fDate)}</td>
+                        <td class="text-center font-bold">${App.escapeHtml(item.buoi)}</td>
+                        <td class="font-bold">${App.escapeHtml(item.hoTen)}</td>
+                        <td class="text-center">${App.escapeHtml(item.toChuyenMon)}</td>
+                        <td class="text-center"><span class="status-pill" style="${badgeStyle(item.trangThai)}">${App.escapeHtml(item.trangThai)}</span></td>
+                        <td>${App.escapeHtml(cleanNote)}</td>
+                     </tr>
+                  `;
+               });
+            }
+
+            bodyContentHtml = `
+               <div class="section-title">I. TÓM TẮT THEO GIÁO VIÊN (${tomTat.length} giáo viên có ghi nhận)</div>
+               <table class="report-table">
+                  <thead>
+                     <tr>
+                        <th style="width:40px;">STT</th>
+                        <th>Họ và tên Giáo viên</th>
+                        <th style="width:115px;">Tổ chuyên môn</th>
+                        <th style="width:60px;">Tổng</th>
+                        <th style="width:60px;">Đi trễ</th>
+                        <th style="width:72px;">Nghỉ phép</th>
+                        <th style="width:65px;">Nghỉ KP</th>
+                        <th style="width:60px;">Bỏ tiết</th>
+                        <th style="width:68px;">Công tác</th>
+                     </tr>
+                  </thead>
+                  <tbody>${sumRowsHtml}</tbody>
+               </table>
+
+               <div class="section-title" style="margin-top:18px;">II. CHI TIẾT TỪNG LƯỢT GHI NHẬN (${chiTiet.length} lượt)</div>
+               <table class="report-table">
+                  <thead>
+                     <tr>
+                        <th style="width:40px;">STT</th>
+                        <th style="width:90px;">Ngày dạy</th>
+                        <th style="width:65px;">Buổi</th>
+                        <th style="width:175px;">Họ và tên Giáo viên</th>
+                        <th style="width:110px;">Tổ chuyên môn</th>
+                        <th style="width:95px;">Trạng thái</th>
+                        <th>Lý do & Ghi chú</th>
+                     </tr>
+                  </thead>
+                  <tbody>${detailRowsHtml}</tbody>
+               </table>
+            `;
+         } else if (type === 'tiendo') {
+            reportTitle = 'BÁO CÁO THỐNG KÊ TIẾN ĐỘ CÔNG VIỆC';
+            const data = Array.isArray(App.state.reportData) ? App.state.reportData : [];
+
+            const sumMap = {};
+            const errList = [];
+            data.forEach(item => {
+               const mgv = item.maGV;
+               if (!sumMap[mgv]) {
+                  sumMap[mgv] = {
+                     hoTen: item.hoTen,
+                     toChuyenMon: item.toChuyenMon,
+                     tong: 0,
+                     hoanThanh: 0,
+                     chuaLam: 0,
+                     chuaNop: 0,
+                     treHan: 0,
+                     mien: 0
+                  };
+               }
+               sumMap[mgv].tong++;
+               if (item.trangThai === 'Hoàn thành') sumMap[mgv].hoanThanh++;
+               else if (item.trangThai === 'Chưa làm') sumMap[mgv].chuaLam++;
+               else if (item.trangThai === 'Chưa nộp') sumMap[mgv].chuaNop++;
+               else if (item.trangThai === 'Trễ hạn') sumMap[mgv].treHan++;
+               else if (item.trangThai === 'Miễn') sumMap[mgv].mien++;
+
+               if (item.trangThai === 'Chưa làm' || item.trangThai === 'Chưa nộp' || item.trangThai === 'Trễ hạn') {
+                  errList.push(item);
+               }
+            });
+
+            const sumList = Object.values(sumMap).sort((a, b) => {
+               const errA = a.chuaLam + a.chuaNop + a.treHan;
+               const errB = b.chuaLam + b.chuaNop + b.treHan;
+               if (errB !== errA) return errB - errA;
+               return (a.hoTen || '').localeCompare(b.hoTen || '', 'vi');
+            });
+
+            let errRowsHtml = '';
+            if (errList.length === 0) {
+               errRowsHtml = `<tr><td colspan="7" class="text-center italic" style="padding:10px;color:#15803d;font-weight:bold;">100% giáo viên hoàn thành đúng hạn các công việc được giao.</td></tr>`;
+            } else {
+               errList.forEach((item, idx) => {
+                  errRowsHtml += `
+                     <tr>
+                        <td class="text-center">${idx + 1}</td>
+                        <td class="text-center">${App.escapeHtml(App.formatDateVN(item.ngayGiao))}</td>
+                        <td class="font-bold">${App.escapeHtml(item.tenCongViec)}</td>
+                        <td class="font-bold">${App.escapeHtml(item.hoTen)}</td>
+                        <td class="text-center">${App.escapeHtml(item.toChuyenMon)}</td>
+                        <td class="text-center"><span class="status-pill" style="${badgeStyle(item.trangThai)}">${App.escapeHtml(item.trangThai)}</span></td>
+                        <td>${App.escapeHtml(item.ghiChu || '')}</td>
+                     </tr>
+                  `;
+               });
+            }
+
+            let sumRowsHtml = '';
+            sumList.forEach((item, idx) => {
+               const errCount = item.chuaLam + item.chuaNop + item.treHan;
+               sumRowsHtml += `
+                  <tr style="${errCount > 0 ? 'background:#fff7ed;' : ''}">
+                     <td class="text-center">${idx + 1}</td>
+                     <td class="font-bold">${App.escapeHtml(item.hoTen)}</td>
+                     <td class="text-center">${App.escapeHtml(item.toChuyenMon)}</td>
+                     <td class="text-center font-bold">${item.tong}</td>
+                     <td class="text-center" style="color:#15803d;font-weight:bold;">${item.hoanThanh || '-'}</td>
+                     <td class="text-center" style="${item.chuaLam > 0 ? 'color:#b91c1c;font-weight:bold;' : 'color:#94a3b8;'}">${item.chuaLam || '-'}</td>
+                     <td class="text-center" style="${item.chuaNop > 0 ? 'color:#c2410c;font-weight:bold;' : 'color:#94a3b8;'}">${item.chuaNop || '-'}</td>
+                     <td class="text-center" style="${item.treHan > 0 ? 'color:#b45309;font-weight:bold;' : 'color:#94a3b8;'}">${item.treHan || '-'}</td>
+                     <td class="text-center" style="color:#64748b;">${item.mien || '-'}</td>
+                  </tr>
+               `;
+            });
+
+            bodyContentHtml = `
+               <div class="section-title">I. CHI TIẾT CÔNG VIỆC CHƯA LÀM / CHƯA NỘP / TRỄ HẠN (${errList.length} lượt)</div>
+               <table class="report-table">
+                  <thead>
+                     <tr>
+                        <th style="width:40px;">STT</th>
+                        <th style="width:88px;">Ngày / Hạn</th>
+                        <th>Tên công việc</th>
+                        <th style="width:170px;">Họ và tên Giáo viên</th>
+                        <th style="width:105px;">Tổ chuyên môn</th>
+                        <th style="width:92px;">Trạng thái</th>
+                        <th style="width:140px;">Lý do & Ghi chú</th>
+                     </tr>
+                  </thead>
+                  <tbody>${errRowsHtml}</tbody>
+               </table>
+
+               <div class="section-title" style="margin-top:18px;">II. TÓM TẮT TIẾN ĐỘ THEO GIÁO VIÊN (${sumList.length} giáo viên)</div>
+               <table class="report-table">
+                  <thead>
+                     <tr>
+                        <th style="width:40px;">STT</th>
+                        <th>Họ và tên Giáo viên</th>
+                        <th style="width:115px;">Tổ chuyên môn</th>
+                        <th style="width:65px;">Tổng việc</th>
+                        <th style="width:75px;">Hoàn thành</th>
+                        <th style="width:68px;">Chưa làm</th>
+                        <th style="width:68px;">Chưa nộp</th>
+                        <th style="width:65px;">Trễ hạn</th>
+                        <th style="width:55px;">Miễn</th>
+                     </tr>
+                  </thead>
+                  <tbody>${sumRowsHtml}</tbody>
+               </table>
+            `;
+         } else if (type === 'toandien') {
+            reportTitle = 'BÁO CÁO TỔNG HỢP THI ĐUA NỀN NẾP & TIẾN ĐỘ TOÀN DIỆN';
+            const report = App.state.reportData;
+            const teachers = (report.gv || []).slice().sort((a, b) => {
+               const toA = a.toChuyenMon || "";
+               const toB = b.toChuyenMon || "";
+               if (toA !== toB) return toA.localeCompare(toB, 'vi');
+               return (a.hoTen || "").localeCompare(b.hoTen || "", 'vi');
+            });
+
+            const hopMap = {};
+            (report.hop || []).forEach(h => { hopMap[h.maGV] = h; });
+            const dayData = report.day || {};
+            const dayTomTat = dayData.tomTat || [];
+            const dayMap = {};
+            dayTomTat.forEach(d => { dayMap[d.maGV] = d; });
+            const tienDoList = report.tienDo || [];
+            const tienDoMap = {};
+            tienDoList.forEach(t => {
+               const mgv = t.maGV;
+               if (!tienDoMap[mgv]) tienDoMap[mgv] = { tong: 0, hoanThanh: 0, treHan: 0 };
+               tienDoMap[mgv].tong++;
+               if (t.trangThai === 'Hoàn thành') tienDoMap[mgv].hoanThanh++;
+               else if (t.trangThai === 'Chưa làm' || t.trangThai === 'Chưa nộp' || t.trangThai === 'Trễ hạn') tienDoMap[mgv].treHan++;
+            });
+
+            let totalHopVP = 0, totalDayVP = 0, totalTienDoVP = 0;
+            let rowsHtml = '';
+            teachers.forEach((gv, idx) => {
+               const h = hopMap[gv.maGV] || { coMat: 0, diTre: 0, vangPhep: 0, vangKP: 0 };
+               const d = dayMap[gv.maGV] || { diTre: 0, nghiPhep: 0, nghiKP: 0, boTiet: 0, congTac: 0 };
+               const p = tienDoMap[gv.maGV] || { tong: 0, hoanThanh: 0, treHan: 0 };
+
+               const hopVP = (h.diTre || 0) + (h.vangPhep || 0) + (h.vangKP || 0);
+               const dayVP = (d.diTre || 0) + (d.nghiPhep || 0) + (d.nghiKP || 0) + (d.boTiet || 0);
+               const taskVP = (p.treHan || 0);
+               const totalVP = hopVP + dayVP + taskVP;
+
+               totalHopVP += hopVP;
+               totalDayVP += dayVP;
+               totalTienDoVP += taskVP;
+
+               const severeVP = (h.vangKP || 0) + (d.nghiKP || 0) + (d.boTiet || 0);
+               let rankText = 'Tốt';
+               let rankStyle = 'color:#15803d;font-weight:bold;';
+               if (severeVP > 0 || totalVP > 2) {
+                  rankText = 'Chấn chỉnh';
+                  rankStyle = 'color:#b91c1c;font-weight:bold;';
+               } else if (totalVP > 0) {
+                  rankText = 'Lưu ý';
+                  rankStyle = 'color:#b45309;font-weight:bold;';
+               }
+
+               rowsHtml += `
+                  <tr style="${totalVP > 0 ? 'background:#fffbeb;' : ''}">
+                     <td class="text-center">${idx + 1}</td>
+                     <td class="font-bold">${App.escapeHtml(gv.hoTen)}</td>
+                     <td class="text-center">${App.escapeHtml(gv.toChuyenMon || '')}</td>
+                     <td class="text-center" style="${h.diTre > 0 ? 'color:#b45309;font-weight:bold;' : 'color:#cbd5e1;'}">${h.diTre || '-'}</td>
+                     <td class="text-center" style="${h.vangPhep > 0 ? 'color:#1d4ed8;font-weight:bold;' : 'color:#cbd5e1;'}">${h.vangPhep || '-'}</td>
+                     <td class="text-center" style="${h.vangKP > 0 ? 'color:#b91c1c;font-weight:bold;' : 'color:#cbd5e1;'}">${h.vangKP || '-'}</td>
+                     <td class="text-center" style="${d.diTre > 0 ? 'color:#b45309;font-weight:bold;' : 'color:#cbd5e1;'}">${d.diTre || '-'}</td>
+                     <td class="text-center" style="${d.nghiPhep > 0 ? 'color:#1d4ed8;font-weight:bold;' : 'color:#cbd5e1;'}">${d.nghiPhep || '-'}</td>
+                     <td class="text-center" style="${d.nghiKP > 0 ? 'color:#b91c1c;font-weight:bold;' : 'color:#cbd5e1;'}">${d.nghiKP || '-'}</td>
+                     <td class="text-center" style="${d.boTiet > 0 ? 'color:#c2410c;font-weight:bold;' : 'color:#cbd5e1;'}">${d.boTiet || '-'}</td>
+                     <td class="text-center" style="${p.hoanThanh > 0 ? 'color:#15803d;font-weight:bold;' : 'color:#cbd5e1;'}">${p.hoanThanh || '-'}</td>
+                     <td class="text-center" style="${p.treHan > 0 ? 'color:#7e22ce;font-weight:bold;' : 'color:#cbd5e1;'}">${p.treHan || '-'}</td>
+                     <td class="text-center font-bold" style="${totalVP > 0 ? 'color:#b91c1c;' : 'color:#64748b;'}">${totalVP}</td>
+                     <td class="text-center" style="${rankStyle}">${rankText}</td>
+                  </tr>
+               `;
+            });
+
+            bodyContentHtml = `
+               <div class="stat-grid">
+                  <div class="stat-box"><div class="stat-label">1. Cuộc họp (Vắng/Trễ)</div><div class="stat-val" style="color:#1d4ed8;">${totalHopVP}</div></div>
+                  <div class="stat-box"><div class="stat-label">2. Giảng dạy (Nghỉ/Trễ/Bỏ)</div><div class="stat-val" style="color:#b45309;">${totalDayVP}</div></div>
+                  <div class="stat-box"><div class="stat-label">3. Tiến độ (Chưa làm/Trễ)</div><div class="stat-val" style="color:#7e22ce;">${totalTienDoVP}</div></div>
+                  <div class="stat-box"><div class="stat-label">Tổng lượt ghi nhận</div><div class="stat-val" style="color:#b91c1c;">${totalHopVP + totalDayVP + totalTienDoVP}</div></div>
+               </div>
+
+               <table class="report-table">
+                  <thead>
+                     <tr>
+                        <th rowspan="2" style="width:36px;">STT</th>
+                        <th rowspan="2">Họ và tên Giáo viên</th>
+                        <th rowspan="2" style="width:105px;">Tổ chuyên môn</th>
+                        <th colspan="3">1. Điểm danh Cuộc họp</th>
+                        <th colspan="4">2. Nền nếp Giảng dạy</th>
+                        <th colspan="2">3. Tiến độ Công việc</th>
+                        <th rowspan="2" style="width:65px;">Tổng ghi nhận</th>
+                        <th rowspan="2" style="width:75px;">Đánh giá</th>
+                     </tr>
+                     <tr>
+                        <th style="width:45px;">Trễ</th>
+                        <th style="width:45px;">Phép</th>
+                        <th style="width:45px;">KP</th>
+                        <th style="width:45px;">Trễ</th>
+                        <th style="width:45px;">Phép</th>
+                        <th style="width:45px;">KP</th>
+                        <th style="width:45px;">Bỏ</th>
+                        <th style="width:50px;">Xong</th>
+                        <th style="width:50px;">Trễ/Tồn</th>
+                     </tr>
+                  </thead>
+                  <tbody>${rowsHtml}</tbody>
+               </table>
+            `;
+         }
+
+         const safeTuNgay = tuNgay.replace(/\//g, '-');
+         const safeDenNgay = denNgay.replace(/\//g, '-');
          let prefix = 'TongHop';
          if (type === 'cuochop') prefix = 'CuocHop';
          else if (type === 'giangday') prefix = 'GiangDay';
          else if (type === 'tiendo') prefix = 'TienDo';
-         
+         const pdfFileName = `BaoCao_${prefix}_THCSVinhTan_${safeTuNgay}_den_${safeDenNgay}.pdf`;
+
+         const printWin = window.open('', '_blank');
+         if (!printWin) {
+            App.showToast("Trình duyệt đang chặn cửa sổ bật lên (Popup). Vui lòng cho phép mở cửa sổ mới!", "error");
+            return;
+         }
+
+         const fullHtml = `<!DOCTYPE html>
+<html lang="vi">
+<head>
+   <meta charset="UTF-8">
+   <title>${App.escapeHtml(reportTitle)} - THCS Vĩnh Tân</title>
+   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"><\/script>
+   <style>
+      @page {
+         size: A4 ${isLandscape ? 'landscape' : 'portrait'};
+         margin: 12mm 12mm 14mm 12mm;
+      }
+      * { box-sizing: border-box; }
+      body {
+         margin: 0;
+         padding: 0;
+         background: #e2e8f0;
+         font-family: "Times New Roman", Times, serif;
+         color: #0f172a;
+         font-size: 13pt;
+         line-height: 1.4;
+      }
+      .toolbar {
+         position: sticky;
+         top: 0;
+         z-index: 100;
+         background: #1e293b;
+         color: #fff;
+         padding: 10px 20px;
+         display: flex;
+         align-items: center;
+         justify-content: space-between;
+         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+         box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      }
+      .toolbar-title {
+         font-size: 14px;
+         font-weight: 700;
+      }
+      .toolbar-btns {
+         display: flex;
+         gap: 10px;
+      }
+      .btn {
+         border: none;
+         border-radius: 8px;
+         padding: 8px 16px;
+         font-size: 13px;
+         font-weight: 700;
+         cursor: pointer;
+         display: inline-flex;
+         align-items: center;
+         gap: 6px;
+         transition: all 0.15s;
+      }
+      .btn-print { background: #2563eb; color: #fff; }
+      .btn-print:hover { background: #1d4ed8; }
+      .btn-download { background: #059669; color: #fff; }
+      .btn-download:hover { background: #047857; }
+      .btn-close { background: #475569; color: #fff; }
+      .btn-close:hover { background: #334155; }
+
+      .page-wrap {
+         width: ${isLandscape ? '277mm' : '190mm'};
+         margin: 18px auto 36px auto;
+         background: #ffffff;
+         padding: 14mm 14mm 18mm 14mm;
+         box-shadow: 0 10px 25px rgba(0,0,0,0.12);
+      }
+      .doc-header {
+         display: table;
+         width: 100%;
+         margin-bottom: 18px;
+      }
+      .doc-header-left, .doc-header-right {
+         display: table-cell;
+         vertical-align: top;
+         text-align: center;
+      }
+      .doc-header-left { width: 42%; }
+      .doc-header-right { width: 58%; }
+      .school-name {
+         font-size: 12.5pt;
+         font-weight: bold;
+         text-transform: uppercase;
+         margin: 0;
+      }
+      .header-line {
+         width: 95px;
+         height: 1px;
+         background: #0f172a;
+         margin: 5px auto 0 auto;
+      }
+      .nation-name {
+         font-size: 12.5pt;
+         font-weight: bold;
+         text-transform: uppercase;
+         margin: 0;
+      }
+      .nation-motto {
+         font-size: 13pt;
+         font-weight: bold;
+         margin: 3px 0 0 0;
+      }
+      .header-line-long {
+         width: 155px;
+         height: 1px;
+         background: #0f172a;
+         margin: 5px auto 0 auto;
+      }
+      .report-title-block {
+         text-align: center;
+         margin: 20px 0 16px 0;
+      }
+      .report-main-title {
+         font-size: 15.5pt;
+         font-weight: bold;
+         text-transform: uppercase;
+         margin: 0 0 6px 0;
+         color: #0f172a;
+      }
+      .report-sub-period {
+         font-size: 12pt;
+         margin: 0;
+         color: #1e293b;
+      }
+      .report-export-time {
+         font-size: 10.5pt;
+         font-style: italic;
+         color: #475569;
+         margin: 3px 0 0 0;
+      }
+      .stat-grid {
+         display: table;
+         width: 100%;
+         table-layout: fixed;
+         margin: 12px 0 16px 0;
+         border-collapse: separate;
+         border-spacing: 8px 0;
+      }
+      .stat-box {
+         display: table-cell;
+         border: 1px solid #cbd5e1;
+         border-radius: 6px;
+         padding: 7px 8px;
+         text-align: center;
+         background: #f8fafc;
+      }
+      .stat-label {
+         font-size: 10pt;
+         font-weight: bold;
+         text-transform: uppercase;
+         color: #475569;
+      }
+      .stat-val {
+         font-size: 14pt;
+         font-weight: bold;
+         margin-top: 2px;
+      }
+      .section-title {
+         font-size: 12pt;
+         font-weight: bold;
+         text-transform: uppercase;
+         margin: 12px 0 6px 0;
+         color: #0f172a;
+      }
+      table.report-table {
+         width: 100%;
+         border-collapse: collapse;
+         font-size: 11.5pt;
+      }
+      table.report-table th, table.report-table td {
+         border: 1px solid #334155;
+         padding: 6px 8px;
+         vertical-align: middle;
+      }
+      table.report-table thead th {
+         background: #f1f5f9;
+         font-weight: bold;
+         text-align: center;
+         color: #0f172a;
+      }
+      table.report-table tr {
+         page-break-inside: avoid;
+         break-inside: avoid;
+      }
+      .text-center { text-align: center; }
+      .font-bold { font-weight: bold; }
+      .italic { font-style: italic; }
+      .status-pill {
+         display: inline-block;
+         padding: 2px 7px;
+         border-radius: 4px;
+         font-size: 10.5pt;
+         font-weight: bold;
+      }
+      .signature-section {
+         margin-top: 24px;
+         width: 100%;
+         display: table;
+         page-break-inside: avoid;
+         break-inside: avoid;
+      }
+      .signature-left {
+         display: table-cell;
+         width: 55%;
+      }
+      .signature-right {
+         display: table-cell;
+         width: 45%;
+         text-align: center;
+         vertical-align: top;
+      }
+      .sign-date {
+         font-style: italic;
+         font-size: 12pt;
+         margin-bottom: 4px;
+      }
+      .sign-role {
+         font-weight: bold;
+         font-size: 12.5pt;
+         text-transform: uppercase;
+      }
+      .sign-note {
+         font-style: italic;
+         font-size: 10.5pt;
+         color: #475569;
+         margin-bottom: 65px;
+      }
+      .sign-name {
+         font-weight: bold;
+         font-size: 12.5pt;
+      }
+      @media print {
+         body { background: #ffffff; }
+         .no-print { display: none !important; }
+         .page-wrap {
+            width: 100%;
+            margin: 0;
+            padding: 0;
+            box-shadow: none;
+         }
+      }
+   </style>
+</head>
+<body>
+   <div class="toolbar no-print">
+      <div class="toolbar-title">📄 Bản xem trước Báo cáo PDF chuẩn A4 — Trường THCS Vĩnh Tân</div>
+      <div class="toolbar-btns">
+         <button class="btn btn-print" onclick="window.print()">🖨️ In / Lưu PDF sắc nét (Khuyên dùng)</button>
+         <button class="btn btn-download" id="btn-direct-dl" onclick="downloadDirectPDF()">⬇️ Tải trực tiếp file .PDF</button>
+         <button class="btn btn-close" onclick="window.close()">✕ Đóng</button>
+      </div>
+   </div>
+
+   <div id="pdf-sheet-content" class="page-wrap">
+      <!-- Quốc hiệu & Tiêu ngữ -->
+      <div class="doc-header">
+         <div class="doc-header-left">
+            <p class="school-name">TRƯỜNG THCS VĨNH TÂN</p>
+            <div class="header-line"></div>
+         </div>
+         <div class="doc-header-right">
+            <p class="nation-name">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</p>
+            <p class="nation-motto">Độc lập - Tự do - Hạnh phúc</p>
+            <div class="header-line-long"></div>
+         </div>
+      </div>
+
+      <!-- Tiêu đề báo cáo -->
+      <div class="report-title-block">
+         <h1 class="report-main-title">${App.escapeHtml(reportTitle)}</h1>
+         <p class="report-sub-period">${subPeriodHtml}</p>
+         <p class="report-export-time">Thời điểm trích xuất: ${App.escapeHtml(timeExportStr)}</p>
+      </div>
+
+      <!-- Nội dung báo cáo -->
+      ${bodyContentHtml}
+
+      <!-- Chữ ký Người lập biểu -->
+      <div class="signature-section">
+         <div class="signature-left"></div>
+         <div class="signature-right">
+            <div class="sign-date">Vĩnh Tân, ngày ${dStr} tháng ${mStr} năm ${yStr}</div>
+            <div class="sign-role">NGƯỜI LẬP BIỂU</div>
+            <div class="sign-note">(Ký, ghi rõ họ tên)</div>
+            <div class="sign-name">Nguyễn Văn Cường</div>
+         </div>
+      </div>
+   </div>
+
+   <script>
+      function downloadDirectPDF() {
+         const btn = document.getElementById('btn-direct-dl');
+         const origText = btn.innerText;
+         btn.disabled = true;
+         btn.innerText = '⏳ Đang tạo file PDF...';
+         const el = document.getElementById('pdf-sheet-content');
          const opt = {
-            margin:       [0.5, 0.3, 0.5, 0.3], 
-            filename:     `BaoCao_${prefix}_${fileNamePostfix}.pdf`,
-            image:        { type: 'jpeg', quality: 0.98 },
-            html2canvas:  { scale: 2, useCORS: true, scrollY: 0 },
-            jsPDF:        { unit: 'in', format: 'a4', orientation: 'portrait' },
-            pagebreak:    { mode: ['css'], avoid: 'tr' }
+            margin: [8, 8, 10, 8],
+            filename: ${JSON.stringify(pdfFileName)},
+            image: { type: 'jpeg', quality: 0.98 },
+            html2canvas: { scale: 2, useCORS: true, scrollY: 0 },
+            jsPDF: { unit: 'mm', format: 'a4', orientation: ${JSON.stringify(isLandscape ? 'landscape' : 'portrait')} },
+            pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', '.signature-section'] }
          };
-         
-         App.showToast("Đang tạo file PDF, vui lòng chờ...", "info");
-         
-         html2pdf().set(opt).from(element).save().then(() => {
-            element.className = originalClasses;
-            if(formArea) formArea.style.display = '';
-            if(searchBtn) searchBtn.style.display = '';
-            if(exportBtns) exportBtns.style.display = '';
-            if(hopFilterBar) hopFilterBar.style.display = '';
-            if(pdfHeader) pdfHeader.remove();
-            if(pdfFooter) pdfFooter.remove();
-            App.showToast('Đã xuất file báo cáo tổng hợp!', 'success');
-         }).catch(err => {
-            element.className = originalClasses;
-            if(formArea) formArea.style.display = '';
-            if(searchBtn) searchBtn.style.display = '';
-            if(exportBtns) exportBtns.style.display = '';
-            if(hopFilterBar) hopFilterBar.style.display = '';
-            if(pdfHeader) pdfHeader.remove();
-            if(pdfFooter) pdfFooter.remove();
-            App.showToast('Lỗi khi tạo PDF: ' + err.message, 'error');
+         html2pdf().set(opt).from(el).save().then(() => {
+            btn.disabled = false;
+            btn.innerText = origText;
+         }).catch(() => {
+            btn.disabled = false;
+            btn.innerText = origText;
+            window.print();
          });
+      }
+      window.addEventListener('load', () => {
+         setTimeout(() => { window.print(); }, 450);
+      });
+   <\/script>
+</body>
+</html>`;
+
+         printWin.document.open();
+         printWin.document.write(fullHtml);
+         printWin.document.close();
       },
 
       // ----------------------------------------

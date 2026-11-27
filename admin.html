@@ -3031,7 +3031,7 @@
                   <div class="stat-box"><div class="stat-label" style="color:#b91c1c;">Lượt Vắng KP</div><div class="stat-val" style="color:#b91c1c;">${sumVKP}</div></div>
                </div>
 
-               <div class="section-title">I. DANH SÁCH GIÁO VIÊN VẮNG / ĐI TRỄ (${viPhamList.length} giáo viên)</div>
+               <div class="section-title">DANH SÁCH GIÁO VIÊN VẮNG / ĐI TRỄ (${viPhamList.length} giáo viên)</div>
                <table class="report-table">
                   <thead>
                      <tr>
@@ -3043,54 +3043,15 @@
                   </thead>
                   <tbody>${vpRowsHtml}</tbody>
                </table>
-
-               <div class="section-title" style="margin-top:18px;">II. BẢNG TỔNG HỢP SỐ LƯỢNG ĐIỂM DANH (${data.length} giáo viên)</div>
-               <table class="report-table">
-                  <thead>
-                     <tr>
-                        <th style="width:42px;">STT</th>
-                        <th>Họ và tên Giáo viên</th>
-                        <th style="width:120px;">Tổ chuyên môn</th>
-                        <th style="width:60px;">Tổng</th>
-                        <th style="width:65px;">Có mặt</th>
-                        <th style="width:65px;">Đi trễ</th>
-                        <th style="width:70px;">V.Phép</th>
-                        <th style="width:65px;">V.KP</th>
-                     </tr>
-                  </thead>
-                  <tbody>${sumRowsHtml}</tbody>
-               </table>
             `;
          } else if (type === 'giangday') {
             reportTitle = 'BÁO CÁO THỐNG KÊ NỀN NẾP GIẢNG DẠY';
             const rawData = App.state.reportData || {};
             const chiTiet = Array.isArray(rawData) ? rawData : (rawData.chiTiet || []);
-            const tomTat = Array.isArray(rawData) ? [] : (rawData.tomTat || []);
-
-            let sumRowsHtml = '';
-            if (tomTat.length === 0) {
-               sumRowsHtml = `<tr><td colspan="9" class="text-center italic" style="padding:10px;color:#15803d;font-weight:bold;">Không có ghi nhận vắng / trễ giảng dạy nào trong giai đoạn này.</td></tr>`;
-            } else {
-               tomTat.forEach((item, idx) => {
-                  sumRowsHtml += `
-                     <tr>
-                        <td class="text-center">${idx + 1}</td>
-                        <td class="font-bold">${App.escapeHtml(item.hoTen)}</td>
-                        <td class="text-center">${App.escapeHtml(item.toChuyenMon)}</td>
-                        <td class="text-center font-bold">${item.tongViPham}</td>
-                        <td class="text-center" style="${item.diTre > 0 ? 'color:#b45309;font-weight:bold;' : 'color:#94a3b8;'}">${item.diTre || '-'}</td>
-                        <td class="text-center" style="${item.nghiPhep > 0 ? 'color:#1d4ed8;font-weight:bold;' : 'color:#94a3b8;'}">${item.nghiPhep || '-'}</td>
-                        <td class="text-center" style="${item.nghiKP > 0 ? 'color:#b91c1c;font-weight:bold;' : 'color:#94a3b8;'}">${item.nghiKP || '-'}</td>
-                        <td class="text-center" style="${item.boTiet > 0 ? 'color:#c2410c;font-weight:bold;' : 'color:#94a3b8;'}">${item.boTiet || '-'}</td>
-                        <td class="text-center" style="${item.congTac > 0 ? 'color:#0f766e;font-weight:bold;' : 'color:#94a3b8;'}">${item.congTac || '-'}</td>
-                     </tr>
-                  `;
-               });
-            }
 
             let detailRowsHtml = '';
             if (chiTiet.length === 0) {
-               detailRowsHtml = `<tr><td colspan="7" class="text-center italic" style="padding:10px;">Không có dữ liệu chi tiết.</td></tr>`;
+               detailRowsHtml = `<tr><td colspan="7" class="text-center italic" style="padding:10px;color:#15803d;font-weight:bold;">Không có ghi nhận vắng / trễ giảng dạy nào trong giai đoạn này.</td></tr>`;
             } else {
                chiTiet.forEach((item, idx) => {
                   const fDate = App.formatDateVN(item.ngayDay);
@@ -3110,25 +3071,7 @@
             }
 
             bodyContentHtml = `
-               <div class="section-title">I. TÓM TẮT THEO GIÁO VIÊN (${tomTat.length} giáo viên có ghi nhận)</div>
-               <table class="report-table">
-                  <thead>
-                     <tr>
-                        <th style="width:40px;">STT</th>
-                        <th>Họ và tên Giáo viên</th>
-                        <th style="width:115px;">Tổ chuyên môn</th>
-                        <th style="width:60px;">Tổng</th>
-                        <th style="width:60px;">Đi trễ</th>
-                        <th style="width:72px;">Nghỉ phép</th>
-                        <th style="width:65px;">Nghỉ KP</th>
-                        <th style="width:60px;">Bỏ tiết</th>
-                        <th style="width:68px;">Công tác</th>
-                     </tr>
-                  </thead>
-                  <tbody>${sumRowsHtml}</tbody>
-               </table>
-
-               <div class="section-title" style="margin-top:18px;">II. CHI TIẾT TỪNG LƯỢT GHI NHẬN (${chiTiet.length} lượt)</div>
+               <div class="section-title">CHI TIẾT TỪNG LƯỢT GHI NHẬN (${chiTiet.length} lượt)</div>
                <table class="report-table">
                   <thead>
                      <tr>
@@ -3148,39 +3091,11 @@
             reportTitle = 'BÁO CÁO THỐNG KÊ TIẾN ĐỘ CÔNG VIỆC';
             const data = Array.isArray(App.state.reportData) ? App.state.reportData : [];
 
-            const sumMap = {};
             const errList = [];
             data.forEach(item => {
-               const mgv = item.maGV;
-               if (!sumMap[mgv]) {
-                  sumMap[mgv] = {
-                     hoTen: item.hoTen,
-                     toChuyenMon: item.toChuyenMon,
-                     tong: 0,
-                     hoanThanh: 0,
-                     chuaLam: 0,
-                     chuaNop: 0,
-                     treHan: 0,
-                     mien: 0
-                  };
-               }
-               sumMap[mgv].tong++;
-               if (item.trangThai === 'Hoàn thành') sumMap[mgv].hoanThanh++;
-               else if (item.trangThai === 'Chưa làm') sumMap[mgv].chuaLam++;
-               else if (item.trangThai === 'Chưa nộp') sumMap[mgv].chuaNop++;
-               else if (item.trangThai === 'Trễ hạn') sumMap[mgv].treHan++;
-               else if (item.trangThai === 'Miễn') sumMap[mgv].mien++;
-
                if (item.trangThai === 'Chưa làm' || item.trangThai === 'Chưa nộp' || item.trangThai === 'Trễ hạn') {
                   errList.push(item);
                }
-            });
-
-            const sumList = Object.values(sumMap).sort((a, b) => {
-               const errA = a.chuaLam + a.chuaNop + a.treHan;
-               const errB = b.chuaLam + b.chuaNop + b.treHan;
-               if (errB !== errA) return errB - errA;
-               return (a.hoTen || '').localeCompare(b.hoTen || '', 'vi');
             });
 
             let errRowsHtml = '';
@@ -3202,26 +3117,8 @@
                });
             }
 
-            let sumRowsHtml = '';
-            sumList.forEach((item, idx) => {
-               const errCount = item.chuaLam + item.chuaNop + item.treHan;
-               sumRowsHtml += `
-                  <tr style="${errCount > 0 ? 'background:#fff7ed;' : ''}">
-                     <td class="text-center">${idx + 1}</td>
-                     <td class="font-bold">${App.escapeHtml(item.hoTen)}</td>
-                     <td class="text-center">${App.escapeHtml(item.toChuyenMon)}</td>
-                     <td class="text-center font-bold">${item.tong}</td>
-                     <td class="text-center" style="color:#15803d;font-weight:bold;">${item.hoanThanh || '-'}</td>
-                     <td class="text-center" style="${item.chuaLam > 0 ? 'color:#b91c1c;font-weight:bold;' : 'color:#94a3b8;'}">${item.chuaLam || '-'}</td>
-                     <td class="text-center" style="${item.chuaNop > 0 ? 'color:#c2410c;font-weight:bold;' : 'color:#94a3b8;'}">${item.chuaNop || '-'}</td>
-                     <td class="text-center" style="${item.treHan > 0 ? 'color:#b45309;font-weight:bold;' : 'color:#94a3b8;'}">${item.treHan || '-'}</td>
-                     <td class="text-center" style="color:#64748b;">${item.mien || '-'}</td>
-                  </tr>
-               `;
-            });
-
             bodyContentHtml = `
-               <div class="section-title">I. CHI TIẾT CÔNG VIỆC CHƯA LÀM / CHƯA NỘP / TRỄ HẠN (${errList.length} lượt)</div>
+               <div class="section-title">CHI TIẾT CÔNG VIỆC CHƯA LÀM / CHƯA NỘP / TRỄ HẠN (${errList.length} lượt)</div>
                <table class="report-table">
                   <thead>
                      <tr>
@@ -3235,24 +3132,6 @@
                      </tr>
                   </thead>
                   <tbody>${errRowsHtml}</tbody>
-               </table>
-
-               <div class="section-title" style="margin-top:18px;">II. TÓM TẮT TIẾN ĐỘ THEO GIÁO VIÊN (${sumList.length} giáo viên)</div>
-               <table class="report-table">
-                  <thead>
-                     <tr>
-                        <th style="width:40px;">STT</th>
-                        <th>Họ và tên Giáo viên</th>
-                        <th style="width:115px;">Tổ chuyên môn</th>
-                        <th style="width:65px;">Tổng việc</th>
-                        <th style="width:75px;">Hoàn thành</th>
-                        <th style="width:68px;">Chưa làm</th>
-                        <th style="width:68px;">Chưa nộp</th>
-                        <th style="width:65px;">Trễ hạn</th>
-                        <th style="width:55px;">Miễn</th>
-                     </tr>
-                  </thead>
-                  <tbody>${sumRowsHtml}</tbody>
                </table>
             `;
          } else if (type === 'toandien') {

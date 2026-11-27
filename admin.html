@@ -282,11 +282,11 @@
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
          <div>
             <label class="block text-xs font-semibold text-gray-600 mb-1">Từ ngày</label>
-            <input type="date" id="rep-tu-ngay" onchange="document.getElementById('quick-date-select').value='custom'" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50">
+            <input type="date" id="rep-tu-ngay" onchange="document.getElementById('quick-date-select').value='custom'; App.populateMeetingReportFilters(this.value, document.getElementById('rep-den-ngay').value, App.state.rawMeetingReportAll || [])" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50">
          </div>
          <div>
             <label class="block text-xs font-semibold text-gray-600 mb-1">Đến ngày</label>
-            <input type="date" id="rep-den-ngay" onchange="document.getElementById('quick-date-select').value='custom'" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50">
+            <input type="date" id="rep-den-ngay" onchange="document.getElementById('quick-date-select').value='custom'; App.populateMeetingReportFilters(document.getElementById('rep-tu-ngay').value, this.value, App.state.rawMeetingReportAll || [])" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50">
          </div>
       </div>
       
@@ -1007,6 +1007,26 @@
                const dd = String(today.getDate()).padStart(2, '0');
                dateInput.value = `${yyyy}-${mm}-${dd}`;
                App.fetchProgress(); // auto fetch on first open
+            }
+         }
+
+         if (tabName === 'report') {
+            const tuInput = document.getElementById('rep-tu-ngay');
+            const denInput = document.getElementById('rep-den-ngay');
+            if (tuInput && denInput && (!tuInput.value || !denInput.value)) {
+               const qSel = document.getElementById('quick-date-select');
+               if (qSel && qSel.value === 'custom') qSel.value = 'this_month';
+               App.handleQuickDateSelect();
+            } else {
+               App.populateMeetingReportFilters(
+                  tuInput ? tuInput.value : '',
+                  denInput ? denInput.value : '',
+                  App.state.rawMeetingReportAll || []
+               );
+            }
+            if (!App.state.reportData || (Array.isArray(App.state.reportData) && App.state.reportData.length === 0)) {
+               const btnRep = document.querySelector('button[onclick="App.fetchReport(this)"]');
+               if (btnRep) App.fetchReport(btnRep);
             }
          }
       },
@@ -1882,6 +1902,11 @@
              }
              
              select.innerHTML = html;
+             App.populateMeetingReportFilters(
+                document.getElementById('rep-tu-ngay')?.value || '',
+                document.getElementById('rep-den-ngay')?.value || '',
+                App.state.rawMeetingReportAll || []
+             );
              
              // Mặc định chọn cuộc họp gần nhất nếu có, hoặc Hôm nay
              if (res && res.length > 0) {
@@ -2015,6 +2040,7 @@
          if (tuNgay && denNgay) {
             document.getElementById('rep-tu-ngay').value = formatDate(tuNgay);
             document.getElementById('rep-den-ngay').value = formatDate(denNgay);
+            App.populateMeetingReportFilters(formatDate(tuNgay), formatDate(denNgay), App.state.rawMeetingReportAll || []);
          }
       },
 
@@ -2346,12 +2372,46 @@
          tbody.innerHTML = html;
       },
 
+      formatMeetingDisplayName: (ma) => {
+         if (!ma) return '';
+         let text = ma.toString().trim();
+         if (text.includes('_')) {
+            const parts = text.split('_');
+            if (parts.length >= 3) {
+               const dateParts = parts[1].split('-');
+               const dateStr = dateParts.length === 3 ? `${dateParts[2]}/${dateParts[1]}/${dateParts[0]}` : parts[1];
+               const type = parts[2];
+               const extra = parts.slice(3).join(' ').trim();
+               text = `${dateStr} - ${type}${extra ? ` (${extra})` : ''}`;
+            }
+         }
+         return text;
+      },
+
+      extractMeetingDateVal: (ma) => {
+         if (!ma) return 0;
+         const str = ma.toString().trim();
+         // Định dạng DD/MM/YYYY hoặc DD-MM-YYYY ở đầu chuỗi
+         let m = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+         if (m) {
+            return parseInt(m[3] + m[2].padStart(2, '0') + m[1].padStart(2, '0'), 10);
+         }
+         // Định dạng YYYY-MM-DD ở bất kỳ đâu (ví dụ HOP_2026-10-03_...)
+         m = str.match(/(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+         if (m) {
+            return parseInt(m[1] + m[2].padStart(2, '0') + m[3].padStart(2, '0'), 10);
+         }
+         // Định dạng DD/MM/YYYY ở bất kỳ đâu trong chuỗi
+         m = str.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+         if (m) {
+            return parseInt(m[3] + m[2].padStart(2, '0') + m[1].padStart(2, '0'), 10);
+         }
+         return 0;
+      },
+
       populateMeetingReportFilters: (tuNgay, denNgay, reportList) => {
          const selectHop = document.getElementById('rep-filter-cuoc-hop');
          const selectTo = document.getElementById('rep-filter-to-hop');
-         const selectTT = document.getElementById('rep-filter-trangthai-hop');
-
-         if (selectTT) selectTT.value = 'all';
 
          // 1. Đổ danh sách Tổ chuyên môn
          if (selectTo) {
@@ -2367,26 +2427,16 @@
             if (Array.from(toSet).includes(prevTo)) selectTo.value = prevTo;
          }
 
-         // 2. Tìm tất cả các cuộc họp diễn ra trong khoảng [tuNgay, denNgay]
+         // 2. Đổ danh sách Cuộc họp (bao gồm cả cuộc họp trong giai đoạn & toàn bộ lịch sử để chọn bất kỳ lúc nào)
          if (!selectHop) return;
+         const prevHop = selectHop.value || 'all';
          const fromVal = parseInt((tuNgay || '').replace(/-/g, ''), 10) || 0;
          const toVal = parseInt((denNgay || '').replace(/-/g, ''), 10) || 99999999;
+         const hasDateRange = Boolean(tuNgay && denNgay);
 
-         const meetingSet = new Set();
-         const extractDateVal = (ma) => {
-            if (!ma) return 0;
-            const m = ma.toString().trim().match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
-            if (m) {
-               return parseInt(m[3] + m[2].padStart(2, '0') + m[1].padStart(2, '0'), 10);
-            }
-            return 0;
-         };
-
+         const allMeetingSet = new Set();
          (App.state.historyList || []).forEach(ma => {
-            const dVal = extractDateVal(ma);
-            if (dVal >= fromVal && dVal <= toVal) {
-               meetingSet.add(ma);
-            }
+            if (ma) allMeetingSet.add(ma);
          });
 
          // Bổ sung thêm các mã cuộc họp xuất hiện trong chiTiet của dữ liệu báo cáo
@@ -2395,18 +2445,52 @@
                const colonIdx = ct.lastIndexOf(': ');
                if (colonIdx > 0) {
                   const ma = ct.substring(0, colonIdx).trim();
-                  if (ma) meetingSet.add(ma);
+                  if (ma) allMeetingSet.add(ma);
                }
             });
          });
 
-         const meetingsInPeriod = Array.from(meetingSet).sort((a, b) => extractDateVal(b) - extractDateVal(a));
-         let hopHtml = `<option value="all">-- Tất cả cuộc họp trong giai đoạn (${meetingsInPeriod.length} cuộc họp) --</option>`;
-         meetingsInPeriod.forEach(ma => {
-            hopHtml += `<option value="${App.escapeHtml(ma)}">📌 ${App.escapeHtml(ma)}</option>`;
+         const allMeetings = Array.from(allMeetingSet).sort((a, b) => App.extractMeetingDateVal(b) - App.extractMeetingDateVal(a));
+         const inPeriodMeetings = [];
+         const otherMeetings = [];
+
+         allMeetings.forEach(ma => {
+            const dVal = App.extractMeetingDateVal(ma);
+            if (hasDateRange && dVal >= fromVal && dVal <= toVal) {
+               inPeriodMeetings.push(ma);
+            } else {
+               otherMeetings.push(ma);
+            }
          });
+
+         let hopHtml = '';
+         if (hasDateRange && inPeriodMeetings.length > 0) {
+            hopHtml += `<option value="all">-- Tất cả cuộc họp trong giai đoạn (${inPeriodMeetings.length} cuộc họp) --</option>`;
+            hopHtml += `<optgroup label="📅 Cuộc họp trong giai đoạn đang chọn (${inPeriodMeetings.length})">`;
+            inPeriodMeetings.forEach(ma => {
+               hopHtml += `<option value="${App.escapeHtml(ma)}">📌 ${App.escapeHtml(App.formatMeetingDisplayName(ma))}</option>`;
+            });
+            hopHtml += `</optgroup>`;
+            if (otherMeetings.length > 0) {
+               hopHtml += `<optgroup label="📂 Các cuộc họp khác ngoài giai đoạn (${otherMeetings.length})">`;
+               otherMeetings.forEach(ma => {
+                  hopHtml += `<option value="${App.escapeHtml(ma)}">🕒 ${App.escapeHtml(App.formatMeetingDisplayName(ma))}</option>`;
+               });
+               hopHtml += `</optgroup>`;
+            }
+         } else {
+            hopHtml += `<option value="all">-- Tất cả cuộc họp trong giai đoạn (${allMeetings.length} cuộc họp) --</option>`;
+            allMeetings.forEach(ma => {
+               hopHtml += `<option value="${App.escapeHtml(ma)}">📌 ${App.escapeHtml(App.formatMeetingDisplayName(ma))}</option>`;
+            });
+         }
+
          selectHop.innerHTML = hopHtml;
-         selectHop.value = 'all';
+         if (prevHop !== 'all' && allMeetingSet.has(prevHop)) {
+            selectHop.value = prevHop;
+         } else {
+            selectHop.value = 'all';
+         }
       },
 
       resetMeetingReportFilters: () => {
@@ -3575,6 +3659,9 @@
 
         const progFilterTo = document.getElementById('prog-filter-to');
         if (progFilterTo) progFilterTo.innerHTML = dashOpts.replace('-- Lọc theo Tổ chuyên môn --', '-- Xem tất cả Tổ chuyên môn --');
+
+        const repFilterToHop = document.getElementById('rep-filter-to-hop');
+        if (repFilterToHop) repFilterToHop.innerHTML = dashOpts.replace('-- Lọc theo Tổ chuyên môn --', '-- Tất cả Tổ chuyên môn --');
 
         // Dropdown Nhóm phụ - cố định 5 giá trị
         const dashFilterNhom = document.getElementById('dash-filter-nhom');

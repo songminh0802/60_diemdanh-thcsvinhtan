@@ -310,8 +310,65 @@
 
       <!-- GIAO DIỆN BÁO CÁO CUỘC HỌP -->
       <div id="rep-cuochop-container">
+         <!-- Bộ lọc riêng cho Báo cáo Cuộc họp -->
+         <div id="rep-cuochop-filter-bar" class="mb-5 bg-blue-50/70 border border-blue-200 rounded-xl p-3.5 shadow-xs">
+            <div class="flex items-center justify-between mb-2.5">
+               <div class="text-xs font-bold text-blue-800 uppercase flex items-center gap-1.5">
+                  <i class="fas fa-filter text-blue-600"></i> Bộ lọc chi tiết từng cuộc họp
+               </div>
+               <button type="button" onclick="App.resetMeetingReportFilters()" class="text-xs text-blue-600 hover:text-blue-800 font-semibold underline cursor-pointer">
+                  Đặt lại bộ lọc
+               </button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+               <div>
+                  <label class="block text-[11px] font-bold text-gray-600 mb-1">Chọn Cuộc họp</label>
+                  <select id="rep-filter-cuoc-hop" onchange="App.onFilterMeetingReportChange()" class="w-full border border-blue-300 rounded-lg px-3 py-2 text-xs sm:text-sm font-bold text-blue-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer shadow-2xs">
+                     <option value="all">-- Tất cả các cuộc họp trong giai đoạn --</option>
+                  </select>
+               </div>
+               <div>
+                  <label class="block text-[11px] font-bold text-gray-600 mb-1">Lọc theo Tổ chuyên môn</label>
+                  <select id="rep-filter-to-hop" onchange="App.renderReport()" class="w-full border border-blue-200 rounded-lg px-3 py-2 text-xs sm:text-sm font-semibold text-gray-700 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer shadow-2xs">
+                     <option value="all">-- Tất cả Tổ chuyên môn --</option>
+                  </select>
+               </div>
+               <div>
+                  <label class="block text-[11px] font-bold text-gray-600 mb-1">Lọc theo Trạng thái</label>
+                  <select id="rep-filter-trangthai-hop" onchange="App.renderReport()" class="w-full border border-blue-200 rounded-lg px-3 py-2 text-xs sm:text-sm font-semibold text-gray-700 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer shadow-2xs">
+                     <option value="all">-- Tất cả Giáo viên --</option>
+                     <option value="vipham">⚠️ Chỉ hiện GV Vắng / Đi trễ</option>
+                     <option value="comat">✅ Chỉ hiện GV Có mặt đầy đủ</option>
+                  </select>
+               </div>
+            </div>
+
+            <!-- Thống kê nhanh của cuộc họp / giai đoạn đang chọn -->
+            <div id="rep-cuochop-quick-stats" class="hidden grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3 pt-3 border-t border-blue-200/80">
+               <div class="bg-white border border-green-200 rounded-lg p-2 text-center">
+                  <span class="block text-[10px] font-bold text-green-600 uppercase">Lượt Có mặt</span>
+                  <span id="rep-hop-stat-comat" class="text-base font-black text-green-700">0</span>
+               </div>
+               <div class="bg-white border border-yellow-200 rounded-lg p-2 text-center">
+                  <span class="block text-[10px] font-bold text-yellow-600 uppercase">Lượt Đi trễ</span>
+                  <span id="rep-hop-stat-ditre" class="text-base font-black text-yellow-700">0</span>
+               </div>
+               <div class="bg-white border border-gray-200 rounded-lg p-2 text-center">
+                  <span class="block text-[10px] font-bold text-gray-600 uppercase">Lượt Vắng phép</span>
+                  <span id="rep-hop-stat-vangphep" class="text-base font-black text-gray-700">0</span>
+               </div>
+               <div class="bg-white border border-red-200 rounded-lg p-2 text-center">
+                  <span class="block text-[10px] font-bold text-red-600 uppercase">Lượt Vắng KP</span>
+                  <span id="rep-hop-stat-vangkp" class="text-base font-black text-red-700">0</span>
+               </div>
+            </div>
+         </div>
+
          <!-- Chi tiết vi phạm -->
-         <h3 class="text-sm font-bold text-gray-700 uppercase mb-3 bg-gray-100 p-2 rounded-lg"><i class="fas fa-list text-blue-500 mr-2"></i> Chi tiết các ngày Vắng / Trễ</h3>
+         <h3 class="text-sm font-bold text-gray-700 uppercase mb-3 bg-gray-100 p-2 rounded-lg flex items-center justify-between">
+            <span><i class="fas fa-list text-blue-500 mr-2"></i> Chi tiết các ngày Vắng / Trễ</span>
+            <span id="rep-cuochop-active-label" class="text-xs font-bold text-blue-700 normal-case"></span>
+         </h3>
          <div id="rep-details-list" class="space-y-2 text-sm mb-6">
             <div class="text-gray-400 italic">Chưa có dữ liệu.</div>
          </div>
@@ -2033,14 +2090,29 @@
                if (type === 'giangday') apiName = 'getThongKeGiangDay';
                else if (type === 'tiendo') apiName = 'getBaoCaoTienDo';
                
-               const res = await App.fetchAPI(apiName, 'POST', { data: { tuNgay, denNgay } });
-               App.state.reportData = res;
                if (type === 'cuochop') {
+                  const [res, histRes] = await Promise.all([
+                     App.fetchAPI(apiName, 'POST', { data: { tuNgay, denNgay } }),
+                     (!App.state.historyList || App.state.historyList.length === 0)
+                        ? App.fetchAPI('getLichSuCuocHop', 'POST', {}).catch(() => [])
+                        : Promise.resolve(App.state.historyList)
+                  ]);
+                  if (Array.isArray(histRes) && histRes.length > 0) {
+                     App.state.historyList = histRes;
+                  }
+                  App.state.rawMeetingReportAll = res || [];
+                  App.state.singleMeetingCache = {};
+                  App.state.reportData = res || [];
+                  App.populateMeetingReportFilters(tuNgay, denNgay, res || []);
                   App.renderReport();
-               } else if (type === 'giangday') {
-                  App.renderReportGiangDay();
-               } else if (type === 'tiendo') {
-                  if(App.renderReportTienDo) App.renderReportTienDo();
+               } else {
+                  const res = await App.fetchAPI(apiName, 'POST', { data: { tuNgay, denNgay } });
+                  App.state.reportData = res;
+                  if (type === 'giangday') {
+                     App.renderReportGiangDay();
+                  } else if (type === 'tiendo') {
+                     if(App.renderReportTienDo) App.renderReportTienDo();
+                  }
                }
             }
             App.showToast("Đã tải xong báo cáo!", "success");
@@ -2182,8 +2254,10 @@
          }
 
          try {
+            const maCuocHopFilter = (reportType === 'cuochop') ? (document.getElementById('rep-filter-cuoc-hop')?.value || 'all') : 'all';
+            const toChuyenMonFilter = (reportType === 'cuochop') ? (document.getElementById('rep-filter-to-hop')?.value || 'all') : 'all';
             App.showToast("Đang tạo bảng tính chi tiết trên Google Drive, vui lòng chờ trong giây lát...", "info", 4000);
-            const res = await App.fetchAPI('xuatBaoCaoTrangTinh', 'POST', { data: { tuNgay, denNgay, reportType } });
+            const res = await App.fetchAPI('xuatBaoCaoTrangTinh', 'POST', { data: { tuNgay, denNgay, reportType, maCuocHop: maCuocHopFilter, toChuyenMon: toChuyenMonFilter } });
 
             if (res && res.success && res.url) {
                window.open(res.url, '_blank');
@@ -2272,14 +2346,208 @@
          tbody.innerHTML = html;
       },
 
+      populateMeetingReportFilters: (tuNgay, denNgay, reportList) => {
+         const selectHop = document.getElementById('rep-filter-cuoc-hop');
+         const selectTo = document.getElementById('rep-filter-to-hop');
+         const selectTT = document.getElementById('rep-filter-trangthai-hop');
+
+         if (selectTT) selectTT.value = 'all';
+
+         // 1. Đổ danh sách Tổ chuyên môn
+         if (selectTo) {
+            const prevTo = selectTo.value || 'all';
+            const toSet = new Set();
+            (App.state.giaoVien || []).forEach(gv => { if (gv.toChuyenMon) toSet.add(gv.toChuyenMon); });
+            (reportList || []).forEach(item => { if (item.toChuyenMon) toSet.add(item.toChuyenMon); });
+            let toHtml = `<option value="all">-- Tất cả Tổ chuyên môn --</option>`;
+            Array.from(toSet).sort((a, b) => a.localeCompare(b, 'vi')).forEach(to => {
+               toHtml += `<option value="${App.escapeHtml(to)}">Tổ: ${App.escapeHtml(to)}</option>`;
+            });
+            selectTo.innerHTML = toHtml;
+            if (Array.from(toSet).includes(prevTo)) selectTo.value = prevTo;
+         }
+
+         // 2. Tìm tất cả các cuộc họp diễn ra trong khoảng [tuNgay, denNgay]
+         if (!selectHop) return;
+         const fromVal = parseInt((tuNgay || '').replace(/-/g, ''), 10) || 0;
+         const toVal = parseInt((denNgay || '').replace(/-/g, ''), 10) || 99999999;
+
+         const meetingSet = new Set();
+         const extractDateVal = (ma) => {
+            if (!ma) return 0;
+            const m = ma.toString().trim().match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+            if (m) {
+               return parseInt(m[3] + m[2].padStart(2, '0') + m[1].padStart(2, '0'), 10);
+            }
+            return 0;
+         };
+
+         (App.state.historyList || []).forEach(ma => {
+            const dVal = extractDateVal(ma);
+            if (dVal >= fromVal && dVal <= toVal) {
+               meetingSet.add(ma);
+            }
+         });
+
+         // Bổ sung thêm các mã cuộc họp xuất hiện trong chiTiet của dữ liệu báo cáo
+         (reportList || []).forEach(item => {
+            (item.chiTiet || []).forEach(ct => {
+               const colonIdx = ct.lastIndexOf(': ');
+               if (colonIdx > 0) {
+                  const ma = ct.substring(0, colonIdx).trim();
+                  if (ma) meetingSet.add(ma);
+               }
+            });
+         });
+
+         const meetingsInPeriod = Array.from(meetingSet).sort((a, b) => extractDateVal(b) - extractDateVal(a));
+         let hopHtml = `<option value="all">-- Tất cả cuộc họp trong giai đoạn (${meetingsInPeriod.length} cuộc họp) --</option>`;
+         meetingsInPeriod.forEach(ma => {
+            hopHtml += `<option value="${App.escapeHtml(ma)}">📌 ${App.escapeHtml(ma)}</option>`;
+         });
+         selectHop.innerHTML = hopHtml;
+         selectHop.value = 'all';
+      },
+
+      resetMeetingReportFilters: () => {
+         const selectHop = document.getElementById('rep-filter-cuoc-hop');
+         const selectTo = document.getElementById('rep-filter-to-hop');
+         const selectTT = document.getElementById('rep-filter-trangthai-hop');
+         if (selectHop) selectHop.value = 'all';
+         if (selectTo) selectTo.value = 'all';
+         if (selectTT) selectTT.value = 'all';
+         App.onFilterMeetingReportChange();
+      },
+
+      onFilterMeetingReportChange: async () => {
+         const selectHop = document.getElementById('rep-filter-cuoc-hop');
+         const maCuocHop = selectHop ? selectHop.value : 'all';
+
+         if (maCuocHop === 'all') {
+            App.state.reportData = App.state.rawMeetingReportAll || [];
+            App.renderReport();
+            return;
+         }
+
+         // Nếu đã cache cuộc họp này thì dùng ngay
+         if (!App.state.singleMeetingCache) App.state.singleMeetingCache = {};
+         if (App.state.singleMeetingCache[maCuocHop]) {
+            App.state.reportData = App.state.singleMeetingCache[maCuocHop];
+            App.renderReport();
+            return;
+         }
+
+         const tbody = document.getElementById('rep-table-body');
+         const detailsList = document.getElementById('rep-details-list');
+         if (tbody) tbody.innerHTML = `<tr><td colspan="7" class="px-4 py-6 text-center text-blue-600 font-bold"><i class="fas fa-spinner fa-spin mr-2"></i> Đang tải dữ liệu cuộc họp "${App.escapeHtml(maCuocHop)}"...</td></tr>`;
+         if (detailsList) detailsList.innerHTML = `<div class="text-blue-600 font-semibold text-xs"><i class="fas fa-spinner fa-spin mr-1"></i> Đang lọc dữ liệu cuộc họp...</div>`;
+
+         try {
+            const res = await App.fetchAPI('getDiemDanhByCuocHop', 'POST', { data: { maCuocHop } });
+            const attMap = (res && res.map) ? res.map : {};
+            const singleReport = [];
+
+            Object.keys(attMap).forEach(maGV => {
+               const rec = attMap[maGV];
+               if (!rec || rec.trangThai === 'Được miễn') return;
+               const tt = rec.trangThai || '';
+               const rawNote = (rec.ghiChu || '').toString().trim();
+               const cleanNote = /^(ghi nhận|admin điểm danh hộ(\s*\(.*\))?)$/i.test(rawNote) ? '' : rawNote;
+
+               const item = {
+                  maGV,
+                  hoTen: rec.hoTen || maGV,
+                  toChuyenMon: rec.toChuyenMon || '',
+                  coMat: tt === 'Có mặt' ? 1 : 0,
+                  diTre: tt === 'Đi trễ' ? 1 : 0,
+                  vangPhep: tt === 'Vắng phép' ? 1 : 0,
+                  vangKP: tt === 'Vắng KP' ? 1 : 0,
+                  tongHop: 1,
+                  chiTiet: []
+               };
+
+               if (tt !== 'Có mặt') {
+                  const noteStr = cleanNote ? ` (${cleanNote})` : '';
+                  item.chiTiet.push(`${maCuocHop}: ${tt}${noteStr}`);
+               }
+               singleReport.push(item);
+            });
+
+            singleReport.sort((a, b) => {
+               if (a.toChuyenMon === b.toChuyenMon) {
+                  return (a.hoTen || '').localeCompare(b.hoTen || '', 'vi');
+               }
+               return (a.toChuyenMon || '').localeCompare(b.toChuyenMon || '', 'vi');
+            });
+
+            App.state.singleMeetingCache[maCuocHop] = singleReport;
+            App.state.reportData = singleReport;
+            App.renderReport();
+         } catch (err) {
+            App.showToast("Lỗi khi tải chi tiết cuộc họp: " + err.message, "error");
+         }
+      },
+
+      getFilteredMeetingReportData: () => {
+         let data = Array.isArray(App.state.reportData) ? App.state.reportData.slice() : [];
+         const filterTo = document.getElementById('rep-filter-to-hop')?.value || 'all';
+         const filterTT = document.getElementById('rep-filter-trangthai-hop')?.value || 'all';
+
+         if (filterTo !== 'all') {
+            data = data.filter(item => item.toChuyenMon === filterTo);
+         }
+         if (filterTT === 'vipham') {
+            data = data.filter(item => (item.diTre > 0 || item.vangPhep > 0 || item.vangKP > 0));
+         } else if (filterTT === 'comat') {
+            data = data.filter(item => (item.diTre === 0 && item.vangPhep === 0 && item.vangKP === 0));
+         }
+         return data;
+      },
+
       renderReport: () => {
          const tbody = document.getElementById('rep-table-body');
          const detailsList = document.getElementById('rep-details-list');
+         const quickStatsBox = document.getElementById('rep-cuochop-quick-stats');
+         const activeLabel = document.getElementById('rep-cuochop-active-label');
+         const selectedHop = document.getElementById('rep-filter-cuoc-hop')?.value || 'all';
+
+         if (activeLabel) {
+            activeLabel.innerText = selectedHop === 'all' ? 'Tất cả cuộc họp trong giai đoạn' : `Cuộc họp: ${selectedHop}`;
+         }
          
-         const data = App.state.reportData || [];
-         if (data.length === 0) {
+         const rawAll = Array.isArray(App.state.reportData) ? App.state.reportData : [];
+         if (rawAll.length === 0) {
             tbody.innerHTML = `<tr><td colspan="7" class="px-4 py-4 text-center text-gray-500">Không có dữ liệu điểm danh nào trong khoảng thời gian này.</td></tr>`;
             detailsList.innerHTML = `<div class="text-gray-400 italic">Chưa có dữ liệu.</div>`;
+            if (quickStatsBox) quickStatsBox.classList.add('hidden');
+            return;
+         }
+
+         const data = App.getFilteredMeetingReportData();
+
+         // Tính tổng thống kê nhanh trên tập dữ liệu đang lọc
+         let sumCoMat = 0, sumDiTre = 0, sumVangPhep = 0, sumVangKP = 0;
+         data.forEach(item => {
+            sumCoMat += (item.coMat || 0);
+            sumDiTre += (item.diTre || 0);
+            sumVangPhep += (item.vangPhep || 0);
+            sumVangKP += (item.vangKP || 0);
+         });
+         if (quickStatsBox) {
+            quickStatsBox.classList.remove('hidden');
+            const elCM = document.getElementById('rep-hop-stat-comat');
+            const elDT = document.getElementById('rep-hop-stat-ditre');
+            const elVP = document.getElementById('rep-hop-stat-vangphep');
+            const elVKP = document.getElementById('rep-hop-stat-vangkp');
+            if (elCM) elCM.innerText = sumCoMat;
+            if (elDT) elDT.innerText = sumDiTre;
+            if (elVP) elVP.innerText = sumVangPhep;
+            if (elVKP) elVKP.innerText = sumVangKP;
+         }
+
+         if (data.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="7" class="px-4 py-4 text-center text-gray-500 italic">Không có giáo viên nào khớp với bộ lọc hiện tại.</td></tr>`;
+            detailsList.innerHTML = `<div class="text-gray-400 italic">Không có dữ liệu vắng/trễ khớp với bộ lọc.</div>`;
             return;
          }
          
@@ -2303,11 +2571,14 @@
             `;
             
             if (isVipham && item.chiTiet.length > 0) {
+               const displayDetails = selectedHop !== 'all'
+                  ? item.chiTiet.map(ct => ct.startsWith(selectedHop + ': ') ? ct.substring((selectedHop + ': ').length) : ct)
+                  : item.chiTiet;
                detailsHtml += `
                  <div class="mb-3 p-3 bg-white border border-gray-200 rounded-lg shadow-sm">
                    <div class="font-bold text-blue-700 mb-1">${App.escapeHtml(item.hoTen)} <span class="text-xs text-gray-400 font-normal">(${App.escapeHtml(item.toChuyenMon)})</span></div>
                    <ul class="list-disc pl-5 text-gray-700 text-xs space-y-1">
-                     ${item.chiTiet.map(ct => `<li>${App.escapeHtml(ct)}</li>`).join('')}
+                     ${displayDetails.map(ct => `<li>${App.escapeHtml(ct)}</li>`).join('')}
                    </ul>
                  </div>
                `;
@@ -2315,7 +2586,7 @@
          });
          
          tbody.innerHTML = html;
-         detailsList.innerHTML = detailsHtml || `<div class="text-gray-400 italic">Không có ai vi phạm đi trễ/vắng.</div>`;
+         detailsList.innerHTML = detailsHtml || `<div class="text-green-600 font-semibold italic">🎉 Không có giáo viên nào vắng/trễ trong phạm vi đang lọc.</div>`;
       },
 
       renderReportTienDo: () => {
@@ -2424,21 +2695,47 @@
          let text = '';
          
          if (type === 'cuochop') {
-             text = `BÁO CÁO TỔNG HỢP CUỘC HỌP (${tuNgay} đến ${denNgay})\n\n`;
-             const viPham = data.filter(item => item.diTre > 0 || item.vangPhep > 0 || item.vangKP > 0);
+             const selectedHop = document.getElementById('rep-filter-cuoc-hop')?.value || 'all';
+             const selectedTo = document.getElementById('rep-filter-to-hop')?.value || 'all';
+             const filteredData = App.getFilteredMeetingReportData();
+
+             if (selectedHop !== 'all') {
+                 text = `📋 BÁO CÁO ĐIỂM DANH CUỘC HỌP\n📌 ${selectedHop}\n`;
+             } else {
+                 text = `📋 BÁO CÁO TỔNG HỢP CUỘC HỌP (${tuNgay} đến ${denNgay})\n`;
+             }
+             if (selectedTo !== 'all') {
+                 text += `🏷️ Tổ chuyên môn: ${selectedTo}\n`;
+             }
+
+             let sumCM = 0, sumDT = 0, sumVP = 0, sumVKP = 0;
+             filteredData.forEach(item => {
+                 sumCM += (item.coMat || 0);
+                 sumDT += (item.diTre || 0);
+                 sumVP += (item.vangPhep || 0);
+                 sumVKP += (item.vangKP || 0);
+             });
+             text += `📊 Thống kê: Có mặt: ${sumCM} | Đi trễ: ${sumDT} | Vắng phép: ${sumVP} | Vắng KP: ${sumVKP}\n\n`;
+
+             const viPham = filteredData.filter(item => item.diTre > 0 || item.vangPhep > 0 || item.vangKP > 0);
              if (viPham.length === 0) {
-                 text += "Tất cả giáo viên đều đi đầy đủ, đúng giờ trong giai đoạn này!";
+                 text += "🎉 Tất cả giáo viên đều tham dự đầy đủ, đúng giờ!";
              } else {
                  text += `DANH SÁCH VẮNG / TRỄ (${viPham.length} người):\n`;
-                 viPham.forEach(item => {
-                    text += `- ${item.hoTen} (${item.toChuyenMon}): `;
-                    let loai = [];
-                    if (item.diTre > 0) loai.push(`${item.diTre} Trễ`);
-                    if (item.vangPhep > 0) loai.push(`${item.vangPhep} Vắng phép`);
-                    if (item.vangKP > 0) loai.push(`${item.vangKP} Vắng KP`);
-                    text += loai.join(', ') + "\n";
-                    if (item.chiTiet.length > 0) {
-                       text += `  Chi tiết: ${item.chiTiet.join(', ')}\n`;
+                 viPham.forEach((item, idx) => {
+                    if (selectedHop !== 'all') {
+                       const displayDetails = item.chiTiet.map(ct => ct.startsWith(selectedHop + ': ') ? ct.substring((selectedHop + ': ').length) : ct);
+                       text += `${idx + 1}. ${item.hoTen} (${item.toChuyenMon}): ${displayDetails.join(', ')}\n`;
+                    } else {
+                       text += `${idx + 1}. ${item.hoTen} (${item.toChuyenMon}): `;
+                       let loai = [];
+                       if (item.diTre > 0) loai.push(`${item.diTre} Trễ`);
+                       if (item.vangPhep > 0) loai.push(`${item.vangPhep} Vắng phép`);
+                       if (item.vangKP > 0) loai.push(`${item.vangKP} Vắng KP`);
+                       text += loai.join(', ') + "\n";
+                       if (item.chiTiet.length > 0) {
+                          text += `   Chi tiết: ${item.chiTiet.join('; ')}\n`;
+                       }
                     }
                  });
              }
@@ -2555,8 +2852,15 @@
          if(exportBtns) exportBtns.style.display = 'none';
          
          const type = document.querySelector('input[name="report_type"]:checked').value;
+         const selectedHop = (type === 'cuochop') ? (document.getElementById('rep-filter-cuoc-hop')?.value || 'all') : 'all';
+         const selectedTo = (type === 'cuochop') ? (document.getElementById('rep-filter-to-hop')?.value || 'all') : 'all';
+         const hopFilterBar = document.getElementById('rep-cuochop-filter-bar');
+         if (hopFilterBar) hopFilterBar.style.display = 'none';
+
          let reportTitle = 'BÁO CÁO TỔNG HỢP';
-         if (type === 'cuochop') reportTitle = 'BÁO CÁO TỔNG HỢP CUỘC HỌP';
+         if (type === 'cuochop') {
+            reportTitle = selectedHop !== 'all' ? `BÁO CÁO CUỘC HỌP: ${selectedHop}` : 'BÁO CÁO TỔNG HỢP CUỘC HỌP';
+         }
          else if (type === 'giangday') reportTitle = 'BÁO CÁO TỔNG HỢP GIẢNG DẠY';
          else if (type === 'tiendo') reportTitle = 'BÁO CÁO TIẾN ĐỘ CÔNG VIỆC';
          else if (type === 'toandien') reportTitle = 'BÁO CÁO TỔNG HỢP THI ĐUA & NỀN NẾP TOÀN DIỆN';
@@ -2569,9 +2873,9 @@
             <h1 class="text-2xl font-black uppercase tracking-wider text-indigo-800">Hệ thống Điểm danh Thông minh</h1>
             <h2 class="text-lg font-bold text-gray-600 mt-1 uppercase">Trường THCS Vĩnh Tân</h2>
             <div class="mt-3 inline-block bg-indigo-100 text-indigo-800 font-bold px-4 py-1 rounded-full text-sm">
-               ${reportTitle}
+               ${App.escapeHtml(reportTitle)}
             </div>
-            <p class="text-sm font-bold text-gray-700 mt-3">Giai đoạn: ${tuNgay} - ${denNgay}</p>
+            <p class="text-sm font-bold text-gray-700 mt-3">${selectedHop !== 'all' ? `Cuộc họp: ${App.escapeHtml(selectedHop)}` : `Giai đoạn: ${tuNgay} - ${denNgay}`}${selectedTo !== 'all' ? ` | Tổ: ${App.escapeHtml(selectedTo)}` : ''}</p>
             <p class="text-xs text-gray-500 mt-1 italic">Ngày trích xuất: ${new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</p>
          `;
          element.insertBefore(pdfHeader, element.firstChild);
@@ -2641,6 +2945,7 @@
             if(formArea) formArea.style.display = '';
             if(searchBtn) searchBtn.style.display = '';
             if(exportBtns) exportBtns.style.display = '';
+            if(hopFilterBar) hopFilterBar.style.display = '';
             if(pdfHeader) pdfHeader.remove();
             if(pdfFooter) pdfFooter.remove();
             App.showToast('Đã xuất file báo cáo tổng hợp!', 'success');
@@ -2649,6 +2954,7 @@
             if(formArea) formArea.style.display = '';
             if(searchBtn) searchBtn.style.display = '';
             if(exportBtns) exportBtns.style.display = '';
+            if(hopFilterBar) hopFilterBar.style.display = '';
             if(pdfHeader) pdfHeader.remove();
             if(pdfFooter) pdfFooter.remove();
             App.showToast('Lỗi khi tạo PDF: ' + err.message, 'error');

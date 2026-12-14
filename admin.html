@@ -815,6 +815,32 @@
      </div>
   </div>
 
+  <!-- Modal Xem Ảnh Đơn Xin Nghỉ Phép -->
+  <div id="modal-leave-image" onclick="if(event.target===this) App.closeLeaveImageModal()" class="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-4 hidden animate-fade-in">
+     <div class="bg-white rounded-2xl shadow-2xl max-w-xl w-full p-4 border border-indigo-200 flex flex-col max-h-[92vh]">
+        <div class="flex items-center justify-between pb-3 border-b border-gray-100">
+           <div>
+              <h3 class="text-sm sm:text-base font-black text-indigo-800 uppercase flex items-center gap-2">
+                 <i class="fas fa-file-image text-indigo-600"></i> Ảnh Đơn Xin Nghỉ Phép
+              </h3>
+              <p id="modal-leave-teacher" class="text-xs text-gray-500 font-semibold mt-0.5"></p>
+           </div>
+           <button type="button" onclick="App.closeLeaveImageModal()" class="text-gray-400 hover:text-gray-600 text-2xl font-bold leading-none p-1 cursor-pointer">&times;</button>
+        </div>
+        <div class="my-3 flex-1 overflow-auto bg-gray-100 rounded-xl flex items-center justify-center min-h-[240px] p-2">
+           <img id="modal-leave-img" src="" alt="Đơn xin nghỉ phép" class="max-w-full max-h-[65vh] object-contain rounded-lg shadow">
+        </div>
+        <div class="flex flex-col sm:flex-row gap-2 pt-2 border-t border-gray-100">
+           <a id="modal-leave-drive-link" href="#" target="_blank" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 px-4 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-colors">
+              <i class="fas fa-external-link-alt"></i> Mở ảnh gốc trên Google Drive
+           </a>
+           <button type="button" onclick="App.closeLeaveImageModal()" class="bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-2.5 px-4 rounded-xl text-xs sm:text-sm transition-colors cursor-pointer">
+              Đóng lại
+           </button>
+        </div>
+     </div>
+  </div>
+
   <!-- Toast Notification Container -->
   <div id="toast-container" class="fixed top-1/2 left-1/2 z-50 flex flex-col gap-2 w-11/12 max-w-sm pointer-events-none drop-shadow-2xl"></div>
 
@@ -3650,6 +3676,7 @@
                else if (tt === 'Nghỉ KP') ttClass = 'bg-red-100 text-red-700';
                else if (tt === 'Bỏ tiết') ttClass = 'bg-orange-100 text-orange-700';
             }
+            const linkAnh = tData ? (tData.linkAnh || '') : '';
             
             html += `
               <div class="p-2 border-b border-gray-100 last:border-0 text-sm flex items-center justify-between" data-idx="${idx}">
@@ -3665,7 +3692,8 @@
                      <span class="text-xs text-gray-400">(${App.escapeHtml(gv.toChuyenMon)})</span>
                   </div>
                 </div>
-                <div class="flex space-x-1 flex-shrink-0 ml-2 items-center">
+                <div class="flex space-x-1.5 flex-shrink-0 ml-2 items-center">
+                  ${linkAnh ? `<button type="button" onclick="App.openLeaveImageModal('${App.escapeHtml(linkAnh)}', '${App.escapeHtml(gv.hoTen)}')" title="Xem ảnh đơn xin nghỉ" class="bg-indigo-100 hover:bg-indigo-200 text-indigo-700 border border-indigo-200 px-2 py-0.5 rounded text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer">🖼️ Xem đơn</button>` : ''}
                   ${tt === 'Bình thường' ? `<span class="text-xs font-bold text-gray-400"><i class="fas fa-check text-green-500 mr-1"></i> Bình thường</span>` : 
                     `<span class="px-2 py-0.5 rounded text-xs font-bold ${ttClass}">${App.escapeHtml(tt)} ${ghiChu ? '- ' + App.escapeHtml(ghiChu) : ''}</span>`}
                 </div>
@@ -3675,6 +3703,29 @@
          
          listEl.innerHTML = html;
          App.updateTeachBulkBar();
+      },
+
+      openLeaveImageModal: (linkAnh, hoTen) => {
+         const modal = document.getElementById('modal-leave-image');
+         const imgEl = document.getElementById('modal-leave-img');
+         const titleEl = document.getElementById('modal-leave-teacher');
+         const driveLinkEl = document.getElementById('modal-leave-drive-link');
+         if (!modal || !imgEl) return;
+
+         const idMatch = (linkAnh || '').match(/\/d\/([a-zA-Z0-9_-]+)/) || (linkAnh || '').match(/[?&]id=([a-zA-Z0-9_-]+)/);
+         const thumbUrl = idMatch ? `https://drive.google.com/thumbnail?id=${idMatch[1]}&sz=w1200` : linkAnh;
+
+         imgEl.src = thumbUrl;
+         if (titleEl) titleEl.innerText = hoTen ? `Giáo viên: ${hoTen}` : '';
+         if (driveLinkEl) driveLinkEl.href = linkAnh;
+         modal.classList.remove('hidden');
+      },
+
+      closeLeaveImageModal: () => {
+         const modal = document.getElementById('modal-leave-image');
+         const imgEl = document.getElementById('modal-leave-img');
+         if (modal) modal.classList.add('hidden');
+         if (imgEl) imgEl.src = '';
       },
 
       updateTeachBulkBar: () => {

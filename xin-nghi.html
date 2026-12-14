@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nộp Đơn Xin Nghỉ Giảng Dạy - THCS Vĩnh Tân</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📝</text></svg>">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    body { background-color: #f8fafc; }
+    .toast-enter { animation: toast-in-center 0.3s forwards; }
+    @keyframes toast-in-center {
+      from { transform: translate(-50%, -50%) scale(0.8); opacity: 0; }
+      to { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+    }
+    .spinner {
+      border: 3px solid rgba(255, 255, 255, 0.3);
+      border-radius: 50%;
+      border-top: 3px solid #ffffff;
+      width: 1.2rem;
+      height: 1.2rem;
+      animation: spin 1s linear infinite;
+      display: inline-block;
+      vertical-align: text-bottom;
+      margin-right: 5px;
+    }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+  </style>
+</head>
+<body class="text-gray-800 font-sans min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="bg-indigo-700 text-white shadow-md">
+    <div class="container mx-auto px-4 py-4 flex items-center justify-center relative">
+      <a href="index.html" title="Quay lại Điểm danh Cuộc họp" class="absolute left-4 top-1/2 transform -translate-y-1/2 text-indigo-200 hover:text-white transition-colors flex items-center gap-1 text-xs sm:text-sm font-bold">
+        <i class="fas fa-arrow-left"></i> <span class="hidden sm:inline">Điểm danh họp</span>
+      </a>
+      <div class="flex items-center space-x-2">
+        <i class="fas fa-file-signature text-2xl"></i>
+        <h1 class="text-lg sm:text-xl font-bold uppercase tracking-wider">Đơn Xin Nghỉ Giảng Dạy</h1>
+      </div>
+      <a href="admin.html" title="Đến trang Quản Trị BGH" class="absolute right-4 top-1/2 transform -translate-y-1/2 text-indigo-200 hover:text-white transition-colors">
+        <i class="fas fa-user-shield text-xl"></i>
+      </a>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="container mx-auto px-4 mt-6 max-w-lg flex-1 flex flex-col mb-8">
+
+    <!-- Intro -->
+    <div class="bg-gradient-to-r from-indigo-50 to-blue-50 rounded-xl shadow-sm border border-indigo-100 p-4 mb-4 text-center">
+      <p class="text-sm text-gray-700 leading-relaxed">
+        <strong class="text-indigo-700 text-base">Cổng Nộp Đơn Xin Nghỉ Phép Giảng Dạy - THCS Vĩnh Tân</strong><br>
+        Giáo viên chọn ngày nghỉ, buổi nghỉ, điền lý do và chụp/tải ảnh đơn xin nghỉ phép để hệ thống tự động cập nhật vào lịch giảng dạy.
+      </p>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div id="loading-overlay" class="hidden bg-white rounded-xl shadow-sm border border-indigo-100 p-8 mb-4 text-center">
+      <i class="fas fa-circle-notch fa-spin text-4xl text-indigo-500 mb-3"></i>
+      <p class="text-gray-500 font-medium">Đang tải danh sách giáo viên, vui lòng chờ...</p>
+    </div>
+
+    <!-- Form Nộp Đơn -->
+    <div id="leave-form-card" class="bg-white rounded-xl shadow-lg border border-gray-200 p-5 flex-1 flex flex-col space-y-5">
+
+      <!-- Bước 1: Ngày & Buổi nghỉ -->
+      <div>
+        <h2 class="text-sm font-bold text-indigo-700 uppercase tracking-wider mb-3 border-b pb-2">
+          <i class="far fa-calendar-alt mr-1.5"></i> 1. Thời gian xin nghỉ
+        </h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-gray-600 mb-1">Ngày xin nghỉ <span class="text-red-500">*</span></label>
+            <input type="date" id="inp-ngay" onchange="App.checkExistingStatus()" class="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium bg-gray-50">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-600 mb-1">Buổi nghỉ <span class="text-red-500">*</span></label>
+            <select id="inp-buoi" onchange="App.checkExistingStatus()" class="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 font-bold bg-gray-50 text-gray-700">
+              <option value="Sáng">Buổi Sáng</option>
+              <option value="Chiều">Buổi Chiều</option>
+              <option value="Cả ngày">Cả ngày</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bước 2: Thông tin Giáo viên -->
+      <div>
+        <h2 class="text-sm font-bold text-indigo-700 uppercase tracking-wider mb-3 border-b pb-2">
+          <i class="fas fa-user-check mr-1.5"></i> 2. Thông tin Giáo viên
+        </h2>
+        <div class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-gray-600 mb-1">Tổ chuyên môn <span class="text-red-500">*</span></label>
+            <select id="inp-filter-to" onchange="App.onSelectTo()" class="w-full border-2 border-gray-300 rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium text-base bg-white">
+              <option value="" disabled selected>-- Chọn Tổ của bạn --</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-600 mb-1">Họ và Tên <span class="text-red-500">*</span></label>
+            <select id="inp-select-gv" onchange="App.checkExistingStatus()" disabled class="w-full border-2 border-gray-300 rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium text-base bg-gray-100 disabled:opacity-60 transition-colors">
+              <option value="" disabled selected>-- Chọn Tên của bạn --</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Trạng thái hiện tại (nếu đã có) -->
+        <div id="existing-status-box" class="hidden mt-3 p-3 rounded-xl border text-xs font-semibold"></div>
+      </div>
+
+      <!-- Bước 3: Lý do & Ảnh chụp đơn -->
+      <div>
+        <h2 class="text-sm font-bold text-indigo-700 uppercase tracking-wider mb-3 border-b pb-2">
+          <i class="fas fa-camera mr-1.5"></i> 3. Lý do & Ảnh chụp đơn xin nghỉ
+        </h2>
+
+        <div class="mb-4">
+          <label class="block text-xs font-semibold text-gray-600 mb-1">Lý do xin nghỉ <span class="text-red-500">*</span></label>
+          <textarea id="inp-lydo" rows="2" placeholder="Ví dụ: Khám bệnh, Việc gia đình (Đã nhờ thầy/cô ... dạy thay)" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white placeholder-gray-400 resize-none"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1.5">Ảnh chụp đơn xin nghỉ phép <span class="text-red-500">*</span></label>
+          <label for="inp-anh-don" id="upload-dropzone" class="flex flex-col items-center justify-center w-full border-2 border-dashed border-indigo-300 rounded-xl p-5 bg-indigo-50/40 hover:bg-indigo-50 cursor-pointer transition-colors text-center">
+            <i class="fas fa-cloud-upload-alt text-3xl text-indigo-500 mb-2"></i>
+            <span class="text-sm font-bold text-indigo-700">Bấm để chụp ảnh hoặc chọn ảnh đơn</span>
+            <span class="text-xs text-gray-500 mt-1">Hỗ trợ ảnh JPG, PNG (tự động nén nhẹ khi gửi)</span>
+            <input type="file" id="inp-anh-don" accept="image/*" onchange="App.onSelectImage(this)" class="hidden">
+          </label>
+
+          <!-- Xem trước ảnh -->
+          <div id="preview-box" class="hidden mt-3 relative bg-gray-100 rounded-xl border border-indigo-200 p-2 text-center">
+            <img id="preview-img" src="" alt="Xem trước đơn xin nghỉ" class="max-h-72 mx-auto rounded-lg object-contain shadow-sm">
+            <div class="mt-2 flex items-center justify-between px-1">
+              <span id="preview-info" class="text-[11px] text-gray-500 font-semibold"></span>
+              <button type="button" onclick="App.clearImage()" class="text-xs text-red-600 hover:text-red-800 font-bold flex items-center gap-1 cursor-pointer">
+                <i class="fas fa-trash-alt"></i> Chọn ảnh khác
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Nút Gửi -->
+      <button id="btn-submit-leave" onclick="App.submitLeaveRequest(this)" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-4 rounded-xl shadow-lg transition-all active:scale-95 text-base sm:text-lg flex items-center justify-center cursor-pointer">
+        <i class="fas fa-paper-plane mr-2"></i> GỬI ĐƠN XIN NGHỈ PHÉP
+      </button>
+
+    </div>
+
+    <!-- Kết quả sau khi nộp thành công -->
+    <div id="success-card" class="hidden bg-white rounded-xl shadow-lg border-2 border-emerald-400 p-6 text-center space-y-4">
+      <div class="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto text-3xl">
+        <i class="fas fa-check-circle"></i>
+      </div>
+      <h2 class="text-lg font-black text-emerald-800 uppercase">Đã Nộp Đơn Thành Công!</h2>
+      <p id="success-summary" class="text-sm text-gray-700 leading-relaxed"></p>
+      <div class="flex flex-col gap-2 pt-2">
+        <a id="success-drive-link" href="#" target="_blank" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-4 rounded-xl text-sm flex items-center justify-center gap-2">
+          <i class="fas fa-image"></i> Xem lại ảnh đơn đã gửi
+        </a>
+        <button type="button" onclick="App.resetForm()" class="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-2.5 px-4 rounded-xl text-sm cursor-pointer">
+          Nộp thêm đơn khác
+        </button>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed top-1/2 left-1/2 z-50 flex flex-col gap-2 w-11/12 max-w-sm pointer-events-none drop-shadow-2xl"></div>
+
+  <script>
+    const API_URL = "https://script.google.com/macros/s/AKfycbwZD8LHkUe9JxuUMaYvdokwAtTLALjrfRYHQdBf-BzirpST12rbYpVC0wDvsuG9WSB_/exec";
+
+    const App = {
+      state: {
+        giaoVien: [],
+        toChuyenMon: new Set(),
+        compressedBase64: "",
+        compressedMime: "image/jpeg"
+      },
+
+      showToast: (message, type = 'success') => {
+        const container = document.getElementById('toast-container');
+        container.innerHTML = '';
+        const toast = document.createElement('div');
+        const colors = type === 'success' ? 'bg-green-600' : (type === 'error' ? 'bg-red-600' : 'bg-gray-800');
+        const icon = type === 'success' ? 'fa-check-circle' : (type === 'error' ? 'fa-exclamation-triangle' : 'fa-info-circle');
+        toast.className = `toast-enter ${colors} text-white px-6 py-5 rounded-2xl shadow-2xl flex flex-col items-center justify-center space-y-3 text-center border-2 border-white/20`;
+        toast.innerHTML = `<i class="fas ${icon} text-4xl mb-1"></i> <span class="font-bold text-base leading-snug">${App.escapeHtml(message)}</span>`;
+        container.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transform = 'translate(-50%, -50%) scale(0.9)';
+          toast.style.transition = 'all 0.3s ease';
+          setTimeout(() => toast.remove(), 300);
+        }, 4000);
+      },
+
+      escapeHtml: (unsafe) => {
+        return (unsafe || "").toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+      },
+
+      fetchAPI: async (action, method = 'GET', data = null, timeoutMs = 25000) => {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+          let url = `${API_URL}?action=${action}`;
+          let options = { signal: controller.signal };
+          if (method === 'POST') {
+            options = {
+              ...options,
+              method: 'POST',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify({ action, ...data })
+            };
+          }
+          const response = await fetch(url, options);
+          const contentType = response.headers.get("content-type");
+          if (contentType && contentType.indexOf("text/html") !== -1) {
+            throw new Error("Lỗi: GAS trả về HTML. Hãy kiểm tra lại quyền Deploy.");
+          }
+          const result = await response.json();
+          if (!result.success) throw new Error(result.message);
+          return result.data !== undefined ? result.data : result;
+        } catch (error) {
+          if (error.name === 'AbortError') {
+            throw new Error("Hết thời gian chờ phản hồi từ máy chủ. Vui lòng thử lại.");
+          }
+          throw error;
+        } finally {
+          clearTimeout(timeoutId);
+        }
+      },
+
+      init: async () => {
+        const today = new Date();
+        const yyyy = today.getFullYear();
+        const mm = String(today.getMonth() + 1).padStart(2, '0');
+        const dd = String(today.getDate()).padStart(2, '0');
+        document.getElementById('inp-ngay').value = `${yyyy}-${mm}-${dd}`;
+
+        const overlay = document.getElementById('loading-overlay');
+        const card = document.getElementById('leave-form-card');
+        overlay.classList.remove('hidden');
+        card.classList.add('hidden');
+
+        try {
+          const gvList = await App.fetchAPI('getGiaoVien');
+          App.state.giaoVien = gvList || [];
+          App.state.toChuyenMon = new Set(App.state.giaoVien.map(gv => gv.toChuyenMon).filter(Boolean));
+
+          const selTo = document.getElementById('inp-filter-to');
+          let opts = `<option value="" disabled selected>-- Chọn Tổ của bạn --</option>`;
+          Array.from(App.state.toChuyenMon).sort().forEach(to => {
+            opts += `<option value="${App.escapeHtml(to)}">${App.escapeHtml(to)}</option>`;
+          });
+          selTo.innerHTML = opts;
+        } catch (err) {
+          App.showToast("Không thể tải danh sách giáo viên. Vui lòng thử lại.", "error");
+        } finally {
+          overlay.classList.add('hidden');
+          card.classList.remove('hidden');
+        }
+      },
+
+      onSelectTo: () => {
+        const selectedTo = document.getElementById('inp-filter-to').value;
+        const selGV = document.getElementById('inp-select-gv');
+        const statusBox = document.getElementById('existing-status-box');
+        if (statusBox) statusBox.classList.add('hidden');
+
+        if (!selectedTo) {
+          selGV.disabled = true;
+          selGV.classList.add('bg-gray-100');
+          selGV.innerHTML = `<option value="" disabled selected>-- Chọn Tên của bạn --</option>`;
+          return;
+        }
+
+        const gvList = App.state.giaoVien.filter(gv => gv.toChuyenMon === selectedTo);
+        let opts = `<option value="" disabled selected>-- Bấm để chọn Tên --</option>`;
+        gvList.forEach(gv => {
+          const val = (gv.maGV || gv.hoTen || '').toString().trim();
+          const name = (gv.hoTen || 'Chưa có tên').toString().trim();
+          opts += `<option value="${App.escapeHtml(val)}">${App.escapeHtml(name)}</option>`;
+        });
+        selGV.innerHTML = opts;
+        selGV.disabled = false;
+        selGV.classList.remove('bg-gray-100');
+        selGV.classList.add('bg-white');
+      },
+
+      checkExistingStatus: async () => {
+        const ngayDay = document.getElementById('inp-ngay').value;
+        const buoi = document.getElementById('inp-buoi').value;
+        const maGV = document.getElementById('inp-select-gv').value;
+        const statusBox = document.getElementById('existing-status-box');
+        if (!statusBox) return;
+
+        if (!ngayDay || !buoi || !maGV) {
+          statusBox.classList.add('hidden');
+          return;
+        }
+
+        try {
+          const map = await App.fetchAPI('getDiemDanhGiangDay', 'POST', { data: { ngayDay, buoi } });
+          if (map && map[maGV]) {
+            const info = map[maGV];
+            statusBox.className = "mt-3 p-3 rounded-xl border border-amber-300 bg-amber-50 text-amber-800 text-xs font-semibold";
+            statusBox.innerHTML = `<i class="fas fa-exclamation-triangle mr-1"></i> Lưu ý: Buổi ${App.escapeHtml(buoi)} ngày ${ngayDay.split('-').reverse().join('/')} bạn đã có ghi nhận <b>${App.escapeHtml(info.trangThai)}</b>${info.ghiChu ? ' (' + App.escapeHtml(info.ghiChu) + ')' : ''}.`;
+            statusBox.classList.remove('hidden');
+          } else {
+            statusBox.classList.add('hidden');
+          }
+        } catch (e) {
+          statusBox.classList.add('hidden');
+        }
+      },
+
+      onSelectImage: (inputEl) => {
+        const file = inputEl.files && inputEl.files[0];
+        if (!file) return;
+        if (!file.type.startsWith('image/')) {
+          App.showToast("Vui lòng chỉ chọn tệp hình ảnh (JPG, PNG)!", "error");
+          inputEl.value = '';
+          return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const maxDim = 1280;
+            let w = img.width;
+            let h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w > h) {
+                h = Math.round((h * maxDim) / w);
+                w = maxDim;
+              } else {
+                w = Math.round((w * maxDim) / h);
+                h = maxDim;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+
+            const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.78);
+            App.state.compressedBase64 = compressedDataUrl;
+            App.state.compressedMime = 'image/jpeg';
+
+            const approxKB = Math.round((compressedDataUrl.length * 3) / 4 / 1024);
+            document.getElementById('preview-img').src = compressedDataUrl;
+            document.getElementById('preview-info').innerText = `Đã tối ưu ảnh (~${approxKB} KB)`;
+            document.getElementById('upload-dropzone').classList.add('hidden');
+            document.getElementById('preview-box').classList.remove('hidden');
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      },
+
+      clearImage: () => {
+        const inp = document.getElementById('inp-anh-don');
+        if (inp) inp.value = '';
+        App.state.compressedBase64 = '';
+        document.getElementById('preview-img').src = '';
+        document.getElementById('preview-box').classList.add('hidden');
+        document.getElementById('upload-dropzone').classList.remove('hidden');
+      },
+
+      submitLeaveRequest: async (btnEl) => {
+        const ngayDay = document.getElementById('inp-ngay').value;
+        const buoi = document.getElementById('inp-buoi').value;
+        const toChuyenMon = document.getElementById('inp-filter-to').value;
+        const selGV = document.getElementById('inp-select-gv');
+        const maGV = selGV.value;
+        const hoTen = selGV.selectedIndex > 0 ? selGV.options[selGV.selectedIndex].text : '';
+        const lyDo = document.getElementById('inp-lydo').value.trim();
+        const imageBase64 = App.state.compressedBase64;
+
+        if (!ngayDay) {
+          App.showToast("Vui lòng chọn Ngày xin nghỉ!", "error");
+          return;
+        }
+        if (!toChuyenMon || !maGV) {
+          App.showToast("Vui lòng chọn Tổ chuyên môn và Họ tên của bạn!", "error");
+          return;
+        }
+        if (!lyDo) {
+          App.showToast("Vui lòng nhập Lý do xin nghỉ!", "error");
+          document.getElementById('inp-lydo').focus();
+          return;
+        }
+        if (!imageBase64) {
+          App.showToast("Bắt buộc tải lên Ảnh chụp đơn xin nghỉ phép!", "error");
+          return;
+        }
+
+        const origHtml = btnEl.innerHTML;
+        btnEl.disabled = true;
+        btnEl.classList.add('opacity-75', 'cursor-not-allowed');
+        btnEl.innerHTML = `<div class="spinner"></div> ĐANG TẢI ẢNH & LƯU ĐƠN...`;
+
+        try {
+          const res = await App.fetchAPI('nopDonXinNghiGiangDay', 'POST', {
+            data: {
+              ngayDay,
+              buoi,
+              maGV,
+              hoTen,
+              toChuyenMon,
+              lyDo,
+              imageBase64,
+              mimeType: App.state.compressedMime
+            }
+          }, 45000);
+
+          const ngayVN = ngayDay.split('-').reverse().join('/');
+          document.getElementById('leave-form-card').classList.add('hidden');
+          document.getElementById('success-summary').innerHTML = `
+            Giáo viên <b>${App.escapeHtml(hoTen)}</b> (${App.escapeHtml(toChuyenMon)})<br>
+            Đã đăng ký <b>Nghỉ phép — Buổi ${App.escapeHtml(buoi)}</b> ngày <b>${App.escapeHtml(ngayVN)}</b>.<br>
+            Lý do: <i>"${App.escapeHtml(lyDo)}"</i>
+          `;
+          const driveLinkEl = document.getElementById('success-drive-link');
+          if (res && res.url) {
+            driveLinkEl.href = res.url;
+            driveLinkEl.classList.remove('hidden');
+          } else {
+            driveLinkEl.classList.add('hidden');
+          }
+          document.getElementById('success-card').classList.remove('hidden');
+          App.showToast("Nộp đơn xin nghỉ phép thành công!", "success");
+        } catch (err) {
+          App.showToast(err.message || "Lỗi khi gửi đơn xin nghỉ!", "error");
+        } finally {
+          btnEl.disabled = false;
+          btnEl.classList.remove('opacity-75', 'cursor-not-allowed');
+          btnEl.innerHTML = origHtml;
+        }
+      },
+
+      resetForm: () => {
+        document.getElementById('inp-lydo').value = '';
+        App.clearImage();
+        document.getElementById('existing-status-box').classList.add('hidden');
+        document.getElementById('success-card').classList.add('hidden');
+        document.getElementById('leave-form-card').classList.remove('hidden');
+      }
+    };
+
+    window.addEventListener('DOMContentLoaded', App.init);
+  </script>
+</body>
+</html>
